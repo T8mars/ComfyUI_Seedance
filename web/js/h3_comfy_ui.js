@@ -6,6 +6,7 @@ const KEYS = new Set([
     "Minimax_H3_ComfyUI_CharSwap", "Minimax_H3_ComfyUI_Wuxi", "Minimax_H3_ComfyUI_Max_10020", "Minimax_H3_ComfyUI_Max_10021",
     "Minimax_H3_ComfyUI_Max_10020_Token", "Minimax_H3_ComfyUI_Max_10021_Token",
     "Minimax_H3_ComfyUI_CharSwap_Token", "Minimax_H3_ComfyUI_Digital_Human", "Minimax_H3_ComfyUI_Digital_Human_Token",
+    "Minimax_H3_ComfyUI_Turbo_1MP", "Minimax_H3_ComfyUI_Ref_768p", "Minimax_H3_ComfyUI_Wuxia_1440p",
 ]);
 const INSTALLED = Symbol("seedanceH3ComfyUI");
 

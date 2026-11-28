@@ -79,7 +79,7 @@ from .core.client import (
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
 from .core import image_nov19, qwen_audio31
-from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46
+from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
     audio_to_wav_bytes,
@@ -10355,6 +10355,55 @@ class MinimaxH3DigitalHumanToken(_H3Fixed768):
     KIND = "digital"
 
 
+class _H3MultiReferenceVideo(_LegacyReferenceVideo):
+    """Separate model profiles sharing the legacy submit/poll/download flow."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        spec = h3_multiref.PROFILES[cls.KIND]
+        required = {
+            "prompt": ("STRING", {"default": "", "multiline": True,
+                                  "tooltip": "Reference supplied media in order: <Picture n>, <Audio n> | 按连接素材顺序引用"}),
+            "seconds": (list(h3_multiref.SECONDS), {"default": "5"}),
+            "resolution": (list(spec.resolutions), {"default": h3_multiref.RESOLUTION_DEFAULT}),
+            "ratio": (list(h3_multiref.RATIOS), {"default": "16:9"}),
+        }
+        optional = {
+            **{f"image{i}": ("IMAGE", {"tooltip": "One image per socket, up to 10 MiB | 每路单图，最多 10 MiB"})
+               for i in range(1, spec.images + 1)},
+            **{f"audio{i}": ("AUDIO", {"tooltip": "One audio clip per socket, up to 10 MiB | 每路单段音频，最多 10 MiB"})
+               for i in range(1, h3_multiref.MAX_AUDIO + 1)},
+        }
+        if spec.image_required:
+            required = {"image1": optional.pop("image1"), **required}
+            required["wuxia"] = ("BOOLEAN", {"default": False, "tooltip": "Enable action choreography | 开启武戏动作模式"})
+        optional.update(api_config=("SEEDANCE_CONFIG",), skip_error=("BOOLEAN", {"default": False}))
+        return {"required": required, "optional": optional}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            h3_multiref.plan(cls.KIND, kwargs, strict=strict)
+            return True
+        except SeedanceAPIError as exc:
+            return str(exc)
+
+    def prepare(self, kwargs):
+        return h3_multiref.prepare(self.KIND, kwargs)
+
+
+class MinimaxH3Turbo1MP(_H3MultiReferenceVideo):
+    KIND = "turbo"
+
+
+class MinimaxH3Ref768p(_H3MultiReferenceVideo):
+    KIND = "ref"
+
+
+class MinimaxH3Wuxia1440p(_H3MultiReferenceVideo):
+    KIND = "wuxia"
+
+
 class HeyGenAvatar6(_LegacyReferenceVideo):
     @classmethod
     def INPUT_TYPES(cls):
@@ -17520,6 +17569,9 @@ NODE_CLASS_MAPPINGS = {
     "Minimax_H3_ComfyUI_Max_10021": MinimaxH3ComfyUISelfLift,
     "Seedance_LLM_API": SeedanceLLMAPI,
     "Minimax_H3_ComfyUI_Max": MinimaxH3ComfyUIMax,
+    "Minimax_H3_ComfyUI_Turbo_1MP": MinimaxH3Turbo1MP,
+    "Minimax_H3_ComfyUI_Ref_768p": MinimaxH3Ref768p,
+    "Minimax_H3_ComfyUI_Wuxia_1440p": MinimaxH3Wuxia1440p,
     "Minimax_H3_Image": MinimaxH3Image,
     "Qwen_Image_2_1_Turbo": QwenImage21Turbo,
     "Seedance_2_5_Draft_To_Video": Seedance25DraftToVideo,
@@ -17715,6 +17767,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Minimax_H3_ComfyUI_Max_10021": "MiniMax H3 ComfyUI JY 自举（10021）",
     "Seedance_LLM_API": "Seedance LLM API 文本/图像对话",
     "Minimax_H3_ComfyUI_Max": "MiniMax H3 ComfyUI Max 视频生成",
+    "Minimax_H3_ComfyUI_Turbo_1MP": "MiniMax H3 Turbo 1MP 多参考视频",
+    "Minimax_H3_ComfyUI_Ref_768p": "MiniMax H3 Ref 768p 多参考视频",
+    "Minimax_H3_ComfyUI_Wuxia_1440p": "MiniMax H3 武戏 1440p 多参考视频",
     "Minimax_H3_Image": "MiniMax H3 Image 文生图/图像编辑",
     "Qwen_Image_2_1_Turbo": "Qwen Image 2.1 Turbo 文生图/图像编辑",
     "Seedance_2_5_Draft_To_Video": "Seedance 2.5 样片转高清成片",

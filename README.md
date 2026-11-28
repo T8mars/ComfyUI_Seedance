@@ -24,6 +24,16 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.13（2026-11-29）
+
+新增 MiniMax H3 Turbo 1MP、Ref 768p 和武戏 1440p 三个独立节点，附五份工作流。
+
+三个独立节点均支持 3–15 秒视频、最多 3 段参考音频和并发提交。本地参考按已接端口从小到大排列，通过 `<Picture n>` 和 `<Audio n>` 在提示词中引用；不接收参考视频。`seed` 只控制 ComfyUI 缓存。
+
+- [Turbo 1MP](examples/minimax-h3-comfyui-turbo-1mp.json)：0–6 张图，672p / 736p / 768p；另附[纯文生视频](examples/minimax-h3-comfyui-turbo-1mp-text.json)示例。
+- [Ref 768p](examples/minimax-h3-comfyui-ref-768p.json)：0–9 张图，480p / 672p / 736p / 768p；另附[图像 + 音频参考](examples/minimax-h3-comfyui-ref-768p-mixed.json)示例。
+- [武戏 1440p](examples/minimax-h3-comfyui-wuxia-1440p.json)：1–9 张图，480p / 768p / 1088p / 1440p；可单独开启 `wuxia` 动作模式。
+
 ## v0.28.12（2026-11-28）
 
 新增两个独立节点：Ideogram 4.6 文生图和图像编辑，均支持并发提交。

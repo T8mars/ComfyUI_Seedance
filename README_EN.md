@@ -4,6 +4,16 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.13 - 2026-11-29
+
+Adds standalone MiniMax H3 Turbo 1MP, Ref 768p, and Wuxia 1440p nodes with five example workflows.
+
+Three standalone nodes support 3–15 second clips, up to three audio references, and concurrent submission. Connected references are sent in ascending port order and addressed with `<Picture n>` and `<Audio n>`. Video references are not accepted. The `seed` is used only for ComfyUI caching.
+
+- [Turbo 1MP](examples/minimax-h3-comfyui-turbo-1mp.json): 0–6 images at 672p / 736p / 768p, also with a [text-only example](examples/minimax-h3-comfyui-turbo-1mp-text.json).
+- [Ref 768p](examples/minimax-h3-comfyui-ref-768p.json): 0–9 images at 480p / 672p / 736p / 768p, also with a [mixed reference example](examples/minimax-h3-comfyui-ref-768p-mixed.json).
+- [Wuxia 1440p](examples/minimax-h3-comfyui-wuxia-1440p.json): 1–9 images at 480p / 768p / 1088p / 1440p, with an optional `wuxia` action mode.
+
 ## v0.28.12 - 2026-11-28
 
 Adds separate Ideogram 4.6 text-to-image and image-editing nodes, both with concurrent submission support.

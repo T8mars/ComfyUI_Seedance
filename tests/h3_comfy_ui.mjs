@@ -16,6 +16,9 @@ const profiles = [
     ["Minimax_H3_ComfyUI_Wuxi", { image: 9, video: 3, audio: 3 }],
     ["Minimax_H3_ComfyUI_Max_10020", { image: 6, audio: 3 }],
     ["Minimax_H3_ComfyUI_Max_10021", { image: 9, audio: 3 }],
+    ["Minimax_H3_ComfyUI_Turbo_1MP", { image: 6, audio: 3 }],
+    ["Minimax_H3_ComfyUI_Ref_768p", { image: 9, audio: 3 }],
+    ["Minimax_H3_ComfyUI_Wuxia_1440p", { image: 9, audio: 3 }],
 ];
 for (const [original, caps] of profiles) for (const name of [original, `SeedanceConcurrent_${original}_Submit`]) {
     class Node {
@@ -50,4 +53,4 @@ for (const [original, caps] of profiles) for (const name of [original, `Seedance
     assert.deepEqual(node.inputs.map((input) => input.name), names);
     assert.equal(node.inputs.at(-1).link, 500);
 }
-console.log("PASS four H3 profiles in serial/concurrent nodes: full progressive references, legacy state, frames, ratios and converted inputs");
+console.log("PASS seven H3 profiles in serial/concurrent nodes: full progressive references, legacy state, frames, ratios and converted inputs");
