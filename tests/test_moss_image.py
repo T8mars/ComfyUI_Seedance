@@ -29,13 +29,15 @@ class MossImageTests(unittest.TestCase):
         inputs = nodes.MossImage.INPUT_TYPES()
         self.assertEqual(list(inputs["required"]), ["prompt", "ratio"])
         self.assertEqual(inputs["required"]["ratio"], (nodes.MOSS_IMAGE_RATIOS, {"default": "9:16"}))
-        self.assertEqual(list(inputs["optional"]), ["image1", "api_config", "skip_error", "seed"])
+        self.assertEqual(list(inputs["optional"]), ["image1", "api_config", "skip_error", "seed", "model", "resolution"])
+        self.assertEqual(inputs["optional"]["model"][0], ["moss-image", "moss-image-jc"])
+        self.assertEqual(inputs["optional"]["model"][1]["default"], "moss-image")
         self.assertFalse(inputs["optional"]["skip_error"][1]["default"])
         self.assertTrue(inputs["optional"]["seed"][1]["control_after_generate"])
         self.assertEqual(nodes.MossImage.RETURN_TYPES, ("IMAGE", "STRING", "STRING", "STRING"))
 
     def test_payload_only_sends_documented_fields(self):
-        kwargs = self.args(prompt="  A teapot  ", model="not-used", n=5, seed=123, resolution="4k",
+        kwargs = self.args(prompt="  A teapot  ", n=5, seed=123, resolution="4k",
                            width=1000, height=1000, size="1:1", output_format="jpeg", metadata={"seed": 7})
         expected = {"model": "moss-image", "prompt": "A teapot", "metadata": {"ratio": "9:16"}}
         node = nodes.MossImage()
@@ -50,6 +52,35 @@ class MossImageTests(unittest.TestCase):
             self.assertEqual(nodes.MossImage().build_payload(self.args(ratio=ratio), [])["metadata"], {"ratio": ratio})
         for ratio in ("auto", "adaptive", "4:1", "custom", "", "9:21"):
             self.assertIsNot(nodes.MossImage.VALIDATE_INPUTS(**self.args(ratio=ratio)), True)
+
+    def test_jc_documented_resolutions_ratios_and_defaults(self):
+        node = nodes.MossImage()
+        for resolution in ("1k", "2k", "4k"):
+            for ratio in nodes.MOSS_IMAGE_RATIOS:
+                with self.subTest(resolution=resolution, ratio=ratio):
+                    self.assertEqual(node.build_payload(
+                        dict(prompt=" A teapot ", model="moss-image-jc", resolution=resolution, ratio=ratio,
+                             seed=17, n=2, output_format="jpeg"), []),
+                        {"model": "moss-image-jc", "prompt": "A teapot",
+                         "metadata": {"ratio": ratio, "resolution": resolution}})
+        self.assertEqual(node.build_payload({"model": "moss-image-jc", "prompt": "x"}, [])["metadata"],
+                         {"ratio": "3:4", "resolution": "1k"})
+        with self.assertRaisesRegex(SeedanceAPIError, "reference"):
+            node.build_payload({"model": "moss-image-jc", "prompt": "x"}, ["https://example.test/ref.png"])
+
+    def test_jc_invalid_reference_resolution_unknown_model_fail_before_network(self):
+        with patch.object(nodes, "get_config") as config, patch.object(nodes, "upload_media") as upload, \
+                patch.object(nodes, "submit_image_task") as submit:
+            for extra, error in (({"image1": IMAGE}, "reference"), ({"resolution": "8k"}, "resolution"),
+                                 ({"model": "not-a-model"}, "model")):
+                with self.assertRaisesRegex(SeedanceAPIError, error):
+                    nodes.MossImage().execute(**{"prompt": "x", "model": "moss-image-jc", **extra})
+            wrapper = concurrent_nodes.CONCURRENT_NODE_CLASS_MAPPINGS["SeedanceConcurrent_Moss_Image_Submit"]
+            with self.assertRaisesRegex(SeedanceAPIError, "reference"):
+                wrapper().submit(prompt="x", model="moss-image-jc", image1=IMAGE)
+            config.assert_not_called()
+            upload.assert_not_called()
+            submit.assert_not_called()
 
     def test_prompt_validation_defers_links_and_does_not_invent_character_limits(self):
         self.assertIs(nodes.MossImage.VALIDATE_INPUTS(prompt=None), True)
@@ -152,7 +183,7 @@ class MossImageTests(unittest.TestCase):
         self.assertEqual(json.loads(result[-1])["failed"], 1)
 
     def test_two_workflows_keep_blank_keys_widgets_and_links_aligned(self):
-        paths = list((ROOT / "examples").glob("moss-image*.json"))
+        paths = sorted((ROOT / "examples").glob("moss-image[文图]*.json"))
         self.assertEqual(len(paths), 2)
         for path in paths:
             workflow = json.loads(path.read_text(encoding="utf-8"))
@@ -170,6 +201,16 @@ class MossImageTests(unittest.TestCase):
             has_reference = "图像编辑" in path.name
             self.assertEqual(sum(node["type"] == "LoadImage" for node in by_id.values()), int(has_reference))
             self.assertTrue(any(node["type"] == "SaveImage" for node in by_id.values()))
+
+    def test_jc_workflow_matches_schema_and_keeps_key_blank(self):
+        graph = json.loads((ROOT / "examples/moss-image-jc.json").read_text(encoding="utf-8"))
+        config, node, save = graph["nodes"]
+        self.assertEqual(config["widgets_values"], ["https://api.seedance.nz", ""])
+        self.assertEqual(node["type"], "Moss_Image")
+        self.assertEqual(node["widgets_values"][1:], ["3:4", False, 0, "fixed", "moss-image-jc", "1k"])
+        self.assertEqual(node["inputs"][0], {"name": "image1", "type": "IMAGE", "shape": 7, "link": None})
+        self.assertIn([1, config["id"], 0, node["id"], 1, "SEEDANCE_CONFIG"], graph["links"])
+        self.assertIn([2, node["id"], 0, save["id"], 0, "IMAGE"], graph["links"])
 
 
 if __name__ == "__main__":

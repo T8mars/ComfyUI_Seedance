@@ -24,6 +24,12 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.14（2026-11-29）
+
+### Moss Image JC
+
+在原 `Moss_Image` 节点的 `model` 下拉框选择 `moss-image-jc`，即可文生图，支持 1K、2K、4K，不接收参考图。[JC 工作流](examples/moss-image-jc.json)预设 3:4、1K。旧工作流继续默认使用 `moss-image`，原有比例、单图编辑连线和缓存种子不变。
+
 ## v0.28.13（2026-11-29）
 
 新增 MiniMax H3 Turbo 1MP、Ref 768p 和武戏 1440p 三个独立节点，附五份工作流。
@@ -1968,11 +1974,11 @@ VOSR2 节点参数：
 
 Moss Image 节点参数：
 
-- 独立节点 `Moss_Image` 固定使用 `moss-image`；提示词必填，无参考图时文生图，连接 `image1` 时进行单张参考图编辑。本地图片自动上传为 PNG，不会悄悄截取批量图片的第一张。
-- `ratio` 提供 1:1、2:3、3:2、3:4、4:3、9:16、16:9、21:9，默认 9:16；请求中使用 `metadata.ratio`。不提供自定义分辨率、输出格式或批量张数，不发送 API 种子。
+- `Moss_Image` 默认使用 `moss-image`；提示词必填，无参考图时文生图，连接 `image1` 时进行单张参考图编辑。本地图片自动上传为 PNG，不会悄悄截取批量图片的第一张。也可选择 `moss-image-jc`，它仅支持文生图，请断开 `image1`。
+- `ratio` 提供 1:1、2:3、3:2、3:4、4:3、9:16、16:9、21:9；请求使用 `metadata.ratio`，切换模型时保留已选比例。仅 JC 显示分辨率下拉项，并通过 `metadata.resolution` 发送。两个模型都不发送 API 种子、输出格式或批量张数。
 - 沿用标准 IMAGE、图片 URL、任务 ID 和响应四个输出，以及已有的可靠图片下载、固定种子缓存和 `skip_error`。并发使用 `并发提交 | Moss Image 图像生成/编辑` 连接 `并发接收图片（30 路）`。
 
-示例：[文生图](examples/moss-image文生图.json)、[单图编辑](examples/moss-image图像编辑.json)。示例密钥保持为空；编辑示例连接原生 Load Image，两个示例均连接 Save Image。
+示例：[Moss 文生图](examples/moss-image文生图.json)、[Moss 单图编辑](examples/moss-image图像编辑.json)、[Moss Image JC 文生图](examples/moss-image-jc.json)。示例密钥保持为空；编辑示例连接原生 Load Image，所有示例均连接 Save Image。
 
 MAI Image 2.6 / Flash 节点参数：
 

@@ -4,6 +4,12 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.14 - 2026-11-29
+
+### Moss Image JC
+
+Select `moss-image-jc` from the `model` menu of the existing `Moss_Image` node. JC generates images from text at 1K, 2K or 4K and does not accept reference images. The [JC workflow](examples/moss-image-jc.json) uses 3:4 at 1K. Existing workflows still default to `moss-image` and retain their aspect ratios, reference links and cache seeds.
+
 ## v0.28.13 - 2026-11-29
 
 Adds standalone MiniMax H3 Turbo 1MP, Ref 768p, and Wuxia 1440p nodes with five example workflows.
@@ -442,7 +448,7 @@ All nodes appear under the `Seedance` category. The table uses stable node regis
 | `Zhenzhen_Image_NB_2_1` | Independent NB 2.1 text generation and up-to-14-image editing |
 | `Zhenzhen_Image_NB_Lowprice` | Pro/2.1 Lowprice text generation and up-to-14-image editing |
 | `MAI_Image_2_6` | MAI 2.6/Flash text generation, editing, and up-to-five-image composition |
-| `Moss_Image` | Moss text generation or single-reference image editing, with eight aspect ratios |
+| `Moss_Image` | Moss generation or single-reference editing; Moss Image JC text-to-image at 1K, 2K or 4K |
 | `Wan_2_7_Global_Image` | Wan 2.7 global image generation and editing |
 | `Hunyuan3D_V3_1` | Hunyuan 3D text or ordered multi-view image generation |
 | `Hitem3D_V2` | Hitem3D v2 single-image or 2-4-view generation |
@@ -547,11 +553,11 @@ Observed limitation: explicitly targeted scene-text revision took effect, but th
 
 ## Moss Image
 
-`Moss_Image` uses exactly `moss-image`. A non-empty prompt is required. Leave `image1` disconnected for text generation or connect one local IMAGE for editing; the reference is uploaded as PNG. Image batches are rejected instead of silently selecting their first item.
+`Moss_Image` defaults to `moss-image`. A non-empty prompt is required. Leave `image1` disconnected for text generation or connect one local IMAGE for editing; the reference is uploaded as PNG. Image batches are rejected instead of silently selecting their first item. The optional `moss-image-jc` model is text-to-image only and requires `image1` to be disconnected.
 
-`ratio` accepts 1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, and 21:9, defaulting to 9:16, and maps to `metadata.ratio`. There are no custom resolution, batch-count, or output-format controls. The standard seed only controls ComfyUI caching and is never submitted to this model.
+`ratio` accepts 1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, and 21:9, maps to `metadata.ratio` and is kept when changing models. Only JC exposes the resolution menu and sends `metadata.resolution`. Neither model receives an API seed, batch count, or output format.
 
-Four outputs retain the standard image/image_url/task_id/response contract. Resilient downloading, `skip_error`, and the existing 30-slot concurrent image collector remain available. Examples: [text generation](examples/moss-image文生图.json), [single-reference editing](examples/moss-image图像编辑.json). Keys are blank; core Load Image and Save Image handle input and saving.
+Four outputs retain the standard image/image_url/task_id/response contract. Resilient downloading, `skip_error`, and the existing 30-slot concurrent image collector remain available. Examples: [Moss text to image](examples/moss-image文生图.json), [Moss single-reference editing](examples/moss-image图像编辑.json), and [Moss Image JC text to image](examples/moss-image-jc.json). All API keys are blank.
 
 ## MAI Image 2.6 / Flash
 

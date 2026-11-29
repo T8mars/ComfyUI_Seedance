@@ -438,6 +438,8 @@ MAI_IMAGE_SIZES = [
 MAX_MAI_IMAGES = 5
 MAI_MAX_PIXELS = 2359296
 MOSS_IMAGE_MODEL = "moss-image"
+MOSS_IMAGE_JC_MODEL = "moss-image-jc"
+MOSS_IMAGE_JC_RESOLUTIONS = ["1k", "2k", "4k"]
 MOSS_IMAGE_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9"]
 
 ZHENZHEN_VIDEO_G_OMNI_FLASH_MODEL = "zhenzhen-video-g-omni-flash"
@@ -12375,13 +12377,14 @@ class Wan27GlobalImage(SeedanceImageNodeBase):
 # ---------------------------------------------------------------------------
 
 class MossImage(SeedanceImageNodeBase):
-    """Moss text-to-image and single-reference image editing."""
+    """Moss and Moss JC text-to-image, with legacy Moss editing unchanged."""
 
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
     RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING")
     RETURN_NAMES = ("image", "image_url", "task_id", "response")
+    SEEDANCE_EXPLICIT_CACHE_ONLY_SEED = True
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -12399,6 +12402,18 @@ class MossImage(SeedanceImageNodeBase):
                 }),
                 "api_config": ("SEEDANCE_CONFIG", {}),
                 "skip_error": ("BOOLEAN", {"default": False}),
+                # Keep the old widget prefix, including the adjacent seed control.
+                "seed": ("INT", {
+                    "default": 0, "min": 0, "max": 0xffffffffffffffff, "step": 1,
+                    "tooltip": "ComfyUI cache seed only; not sent to either model. | 仅用于缓存，不发送给模型。",
+                }),
+                "model": ([MOSS_IMAGE_MODEL, MOSS_IMAGE_JC_MODEL], {
+                    "default": MOSS_IMAGE_MODEL,
+                    "tooltip": "Moss Image JC is text-to-image only (no references). | JC 仅支持文生图，不接收参考图。",
+                }),
+                "resolution": (MOSS_IMAGE_JC_RESOLUTIONS, {
+                    "default": "1k", "tooltip": "Moss Image JC only. | 仅适用于 Moss Image JC。",
+                }),
             },
         }
 
@@ -12407,14 +12422,21 @@ class MossImage(SeedanceImageNodeBase):
         return "Moss_Image"
 
     @classmethod
-    def VALIDATE_INPUTS(cls, prompt=None, ratio=None, image1=None, strict=False, **kwargs):
+    def VALIDATE_INPUTS(cls, prompt=None, ratio=None, image1=None, strict=False,
+                        model=MOSS_IMAGE_MODEL, resolution="1k", **kwargs):
+        if model not in (MOSS_IMAGE_MODEL, MOSS_IMAGE_JC_MODEL):
+            return "unsupported Moss model | Moss 不支持该模型"
         if ratio is not None and ratio not in MOSS_IMAGE_RATIOS:
             return "unsupported Moss aspect ratio | Moss 不支持该画面比例"
+        if model == MOSS_IMAGE_JC_MODEL and resolution not in MOSS_IMAGE_JC_RESOLUTIONS:
+            return "unsupported Moss Image JC resolution | JC 仅支持 1k、2k、4k"
         if not strict:
             return True
         if not str(prompt or "").strip():
             return "Moss prompt is required | Moss 提示词不能为空"
         if image1 is not None:
+            if model == MOSS_IMAGE_JC_MODEL:
+                return "Moss Image JC does not accept reference images | JC 不支持参考图，请断开 image1"
             if (not isinstance(image1, torch.Tensor) or image1.ndim != 4 or image1.shape[0] != 1
                     or min(image1.shape[1:3]) < 1 or image1.shape[3] not in (3, 4)
                     or not torch.isfinite(image1).all()):
@@ -12425,19 +12447,26 @@ class MossImage(SeedanceImageNodeBase):
         validation = self.VALIDATE_INPUTS(**kwargs, strict=True)
         if validation is not True:
             raise SeedanceAPIError(validation)
+        model = kwargs.get("model", MOSS_IMAGE_MODEL)
+        jc = model == MOSS_IMAGE_JC_MODEL
+        if jc and images:
+            raise SeedanceAPIError("Moss Image JC does not accept reference images | JC 不支持参考图")
         if len(images) > 1:
             raise SeedanceAPIError("Moss accepts at most one reference image | Moss 最多支持一张参考图")
         payload = {
-            "model": MOSS_IMAGE_MODEL,
+            "model": model,
             "prompt": str(kwargs["prompt"]).strip(),
-            "metadata": {"ratio": kwargs.get("ratio", "9:16")},
+            "metadata": {"ratio": kwargs.get("ratio") or ("3:4" if jc else "9:16")},
         }
+        if jc:
+            payload["metadata"]["resolution"] = kwargs.get("resolution", "1k")
         if images:
             payload["images"] = images
         return payload
 
-    def _execute_inner(self, prompt, ratio="9:16", image1=None, api_config=None, **kwargs):
-        arguments = {"prompt": prompt, "ratio": ratio, "image1": image1}
+    def _execute_inner(self, prompt, ratio=None, image1=None, api_config=None,
+                       model=MOSS_IMAGE_MODEL, resolution="1k", **kwargs):
+        arguments = {"prompt": prompt, "ratio": ratio, "image1": image1, "model": model, "resolution": resolution}
         validation = self.VALIDATE_INPUTS(**arguments, strict=True)
         if validation is not True:
             raise SeedanceAPIError(validation)
