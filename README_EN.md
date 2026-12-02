@@ -4,6 +4,14 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.15 - 2026-12-02
+
+### Hunyuan 3D 3.6, Seed Audio 1.5, Anima Base and LLM models
+
+- Hunyuan 3D 3.6 exports GLB from [text](examples/hunyuan3d-v3.6-text-to-3d.json) or [1–8 views](examples/hunyuan3d-v3.6-image-to-3d.json), with face count, geometry and texture controls and optional extra asset URLs.
+- Seed Audio 1.5 has separate [generation](examples/dola-seed-audio-1.5.json), [separation](examples/dola-seed-audio-1.5-separation.json), [dubbing](examples/dola-seed-audio-1.5-video-dubbing.json) and video voice-over nodes ([global](examples/dola-seed-audio-1.5-video-voice-over.json), [domestic](examples/doubao-seed-audio-1.5-video-voice-over.json)). Separation returns all stems and their metadata; dubbing returns video and standalone audio.
+- [Anima Base](examples/Anima-base-t2i.json) is standalone text-to-image. The LLM selector adds [Muse Spark Open](examples/zhenzhen-muse-spark-open.json), [MiniMax M3](examples/minimax-minimax-m3.json) and [MiniMax M3.1 Flash](examples/minimax-minimax-m3.1-flash.json).
+
 ## v0.28.14 - 2026-11-29
 
 ### Moss Image JC

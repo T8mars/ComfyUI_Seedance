@@ -78,7 +78,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31
+from .core import image_nov19, qwen_audio31, dec02_models
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -17576,7 +17576,209 @@ class MidjourneyMultiAction:
 # Registration
 # ---------------------------------------------------------------------------
 
+class AnimaBaseT2I(_ReferenceImageGeneration):
+    """Anima Base text-to-image; no upstream seed or references."""
+
+    MAX_REFERENCES = 0
+    RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9"]
+
+    @classmethod
+    def controls(cls):
+        return {"prompt": ("STRING", {"default": "", "multiline": True}),
+                "ratio": (cls.RATIOS, {"default": "1:1"})}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, prompt=None, ratio="1:1", strict=False, **kwargs):
+        if prompt is not None and not isinstance(prompt, str) or strict and not (prompt or "").strip():
+            return "Anima Base requires a non-empty text prompt"
+        if ratio not in cls.RATIOS:
+            return "Unsupported Anima Base aspect ratio"
+        try:
+            preview_models.references(kwargs, 0)
+        except SeedanceAPIError:
+            return "Anima Base does not accept images"
+        return True
+
+    @classmethod
+    def build_payload(cls, kwargs, images):
+        if images:
+            raise SeedanceAPIError("Anima Base does not accept images")
+        return {"model": "Anima-base-t2i", "prompt": kwargs["prompt"].strip(),
+                "metadata": {"ratio": kwargs.get("ratio", "1:1")}}
+
+
+class Hunyuan3DV36:
+    CATEGORY = "Seedance/3D"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("FILE_3D_GLB", "STRING", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("model_3d", "model_url", "local_path", "task_id", "response", "files_json")
+    prepare = staticmethod(dec02_models.hunyuan)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": (dec02_models.H3D, {"default": dec02_models.H3D[0]}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "Required for text-to-3D, max 1024 characters"}),
+            "generate_type": (["Normal", "Geometry"], {"default": "Normal"}),
+            "face_count": ("INT", {"default": 2000000, "min": 1000, "max": 2000000, "step": 1}),
+            "face_strict_mode": ("BOOLEAN", {"default": False}),
+            "enable_pbr": ("BOOLEAN", {"default": False}),
+            "texture_resolution": (dec02_models.TEXTURES, {"default": "4k"}),
+            "texture_format": (dec02_models.TEXTURE_FORMATS, {"default": "jpeg"}),
+            "seamless_texture": ("BOOLEAN", {"default": False}),
+            "style": (dec02_models.STYLES, {"default": "api_default"}),
+            "views": ("STRING", {"default": "", "tooltip": "Extra views in socket order: left,right,back,top,bottom,left_front,right_front. image1 is front."}),
+            "bake_lighting": ("BOOLEAN", {"default": False}),
+            "ao_strength": ("FLOAT", {"default": 0., "min": 0., "max": 1., "step": .01}),
+        }, "optional": {**{f"image{i}": ("IMAGE",) for i in range(1, 9)},
+                         "api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    def execute(self, skip_error=False, **kwargs):
+        tag = "Hunyuan3D_v3_6"
+        try:
+            body, media = self.prepare(kwargs)
+            config = get_config(kwargs.get("api_config"))
+            _dec02_upload(body, media, config, tag)
+            task = submit_3d_task(body, config, logger_prefix=tag)
+            bar = _make_progress_bar(100)
+            final = poll_3d_task(task, config, logger_prefix=tag, on_progress=(
+                lambda progress: bar.update_absolute(int(progress), 100) if bar else None))
+            url = extract_3d_url(final)
+            path = download_glb(url, logger_prefix=tag)
+            exported = dec02_models.content(final).get("file_urls") or []
+            response = json.dumps(final, ensure_ascii=False)
+            return {"ui": {"text": [url, path, response]},
+                    "result": (file3d_from_path(path), url, path, task, response, json.dumps(exported, ensure_ascii=False))}
+        except Exception as exc:
+            if not skip_error:
+                raise
+            return {"result": (placeholder_file3d(tag), "", "", "", json.dumps({"error": str(exc)}, ensure_ascii=False), "[]")}
+
+
+def _dec02_upload(body, media, config, tag):
+    for field, name, mime, data in media:
+        value = upload_media(data, name, mime, config, logger_prefix=tag)
+        if field == "images":
+            body.setdefault(field, []).append(value)
+        elif field == "video_url":
+            body["metadata"][field] = value
+        else:
+            body["metadata"].setdefault(field, []).append(value)
+
+
+class _SeedAudio15:
+    CATEGORY = "Seedance/Audio"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("AUDIO", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("audio", "audio_url", "audio_path", "task_id", "response")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        required, optional = {}, {}
+        if cls.MODE == "voice":
+            required["model"] = (dec02_models.VOICES, {"default": dec02_models.VOICES[0]})
+        if cls.MODE != "dubbing":
+            required["prompt"] = ("STRING", {"default": "", "multiline": True,
+                "tooltip": "Use the full spoken lines for video voice-over | 视频配音请填写完整台词"})
+            formats = dec02_models.AUDIO_FORMATS[:2] if cls.MODE == "separation" else dec02_models.AUDIO_FORMATS
+            required["format"] = (formats, {"default": "wav"})
+            required["sample_rate"] = (dec02_models.RATES, {"default": "44100", "tooltip": "ogg_opus requires 48000 Hz"})
+            if cls.MODE != "separation":
+                for name, lo, hi in (("speech_rate", -50, 100), ("loudness_rate", -50, 100), ("pitch_rate", -12, 12)):
+                    required[name] = ("INT", {"default": 0, "min": lo, "max": hi})
+        if cls.MODE in ("voice", "dubbing"):
+            optional["video"] = ("VIDEO",)
+            required["video_url"] = ("STRING", {"default": "", "tooltip": "Public MP4/MOV URL instead of a connected VIDEO"})
+        if cls.MODE == "dubbing":
+            required["target_language"] = (dec02_models.LANGUAGES, {"default": "en"})
+            required["dialogue_enhancement"] = (dec02_models.ENHANCEMENTS, {"default": "off"})
+            required["custom_subtitle_url"] = ("STRING", {"default": "", "tooltip": "Optional public target-language SRT URL"})
+        elif cls.MODE == "separation":
+            required = {"audio1": ("AUDIO",), **required}
+        else:
+            if cls.MODE == "generate":
+                optional["reference_image"] = ("IMAGE",)
+            optional.update({f"audio{i}": ("AUDIO",) for i in range(1, 7)})
+        optional.update(api_config=("SEEDANCE_CONFIG",), skip_error=("BOOLEAN", {"default": False}))
+        return {"required": required, "optional": optional}
+
+    def execute(self, skip_error=False, **kwargs):
+        tag = "Seed_Audio_1_5_" + self.MODE
+        try:
+            body, media = dec02_models.seed_audio(self.MODE, kwargs)
+            config = get_config(kwargs.get("api_config"))
+            _dec02_upload(body, media, config, tag)
+            is_video = self.MODE == "dubbing"
+            submit = submit_legacy_video_task if is_video else submit_audio_task
+            poll = poll_legacy_video_task if is_video else poll_audio_task
+            task = submit(body, config, logger_prefix=tag)
+            bar = _make_progress_bar(100)
+            final = poll(task, config, logger_prefix=tag, on_progress=(
+                lambda progress: bar.update_absolute(int(progress), 100) if bar else None))
+            response = json.dumps(final, ensure_ascii=False)
+            content = dec02_models.content(final)
+            if is_video:
+                url = extract_legacy_video_url(final)
+                video = download_video(url, logger_prefix=tag)
+                audio_urls = content.get("audio_urls") or []
+                audio = [download_audio(u, logger_prefix=tag)[0] for u in audio_urls]
+                return {"ui": {"text": [url, response]},
+                        "result": (video, audio, url, json.dumps(audio_urls), task, response)}
+            urls = extract_audio_urls(final)
+            fmt, rate = body["metadata"]["format"], int(body["metadata"]["sample_rate"])
+            if self.MODE == "separation":
+                audio, paths = zip(*(download_audio(u, output_format=fmt, sample_rate=rate, logger_prefix=tag) for u in urls))
+                stems = content.get("stems") or []
+                return {"result": (list(audio), json.dumps(urls), json.dumps(list(paths)),
+                                   json.dumps(stems, ensure_ascii=False), task, response)}
+            audio, path = download_audio(urls[0], output_format=fmt, sample_rate=rate, logger_prefix=tag)
+            return {"ui": {"text": [urls[0], path, response]}, "result": (audio, urls[0], path, task, response)}
+        except Exception as exc:
+            if not skip_error:
+                raise
+            error = json.dumps({"error": str(exc)}, ensure_ascii=False)
+            silent = make_silent_audio()
+            if self.MODE == "dubbing":
+                return {"result": (make_error_video(tag), [silent], "", "[]", "", error)}
+            if self.MODE == "separation":
+                return {"result": ([silent], "[]", "[]", "[]", "", error)}
+            return {"result": (silent, "", "", "", error)}
+
+
+class SeedAudio15Generate(_SeedAudio15):
+    MODE = "generate"
+    MODEL = dec02_models.SA
+
+
+class SeedAudio15VoiceOver(_SeedAudio15):
+    MODE = "voice"
+
+
+class SeedAudio15Dubbing(_SeedAudio15):
+    MODE = "dubbing"
+    MODEL = dec02_models.SA + "-video-dubbing"
+    RETURN_TYPES = ("VIDEO", "AUDIO", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("video", "dubbed_audio", "video_url", "audio_urls_json", "task_id", "response")
+    OUTPUT_IS_LIST = (False, True, False, False, False, False)
+
+
+class SeedAudio15Separation(_SeedAudio15):
+    MODE = "separation"
+    MODEL = dec02_models.SA + "-separation"
+    RETURN_TYPES = ("AUDIO", "STRING", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("audio_stems", "audio_urls_json", "audio_paths_json", "stems_json", "task_id", "response")
+    OUTPUT_IS_LIST = (True, False, False, False, False, False)
+
+
 NODE_CLASS_MAPPINGS = {
+    "Hunyuan3D_v3_6": Hunyuan3DV36,
+    "Seed_Audio_1_5_Generate": SeedAudio15Generate,
+    "Seed_Audio_1_5_Voice_Over": SeedAudio15VoiceOver,
+    "Seed_Audio_1_5_Dubbing": SeedAudio15Dubbing,
+    "Seed_Audio_1_5_Separation": SeedAudio15Separation,
+    "Anima_Base_T2I": AnimaBaseT2I,
     "Magi_2_Video": Magi2Video,
     "Kling_V4_Long_Image": Kling4LongImage,
     "Gemini_2_5_TTS": Gemini25TTS,
@@ -17775,6 +17977,12 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "Hunyuan3D_v3_6": "混元 3D v3.6 文生 / 多视图",
+    "Seed_Audio_1_5_Generate": "Seed Audio 1.5 音频生成",
+    "Seed_Audio_1_5_Voice_Over": "Seed Audio 1.5 视频配音（输出音频）",
+    "Seed_Audio_1_5_Dubbing": "Seed Audio 1.5 视频翻配",
+    "Seed_Audio_1_5_Separation": "Seed Audio 1.5 音频分轨",
+    "Anima_Base_T2I": "Anima Base 文生图",
     "Magi_2_Video": "MAGI-2 文生 / 首尾帧 / 参考生视频",
     "Kling_V4_Long_Image": "Kling 4.0 长图 · 商品详情 / 网页",
     "Gemini_2_5_TTS": "Gemini 2.5 TTS 语音合成",

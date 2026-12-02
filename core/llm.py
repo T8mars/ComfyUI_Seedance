@@ -28,6 +28,7 @@ MODELS = [
     "zhenzhen/g6.1-sol", "zhenzhen/g6.2-astra", "zhenzhen/g6.2-sol",
     "zhenzhen/gm-4-hydrogen", "zhenzhen/gm-4-carbon", "zhenzhen/gm-4-neon", "zhenzhen/hy-4-flash",
     "moonshotai/kimi-k3.1-pro", "zhenzhen/gk-4.7",
+    "zhenzhen/muse-spark-open", "minimax/minimax-m3", "minimax/minimax-m3.1-flash",
 ]
 _catalog_cache = {}
 _catalog_lock = threading.Lock()

@@ -24,6 +24,14 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.15（2026-12-02）
+
+### 混元 3D v3.6、Seed Audio 1.5、Anima Base 与 LLM
+
+- `Hunyuan3D_v3_6` 支持文生、1–8 张多视图图生 GLB，提供几何/纹理模式、目标面数和视角设置。结果附附加资源链接；示例：[文生](examples/hunyuan3d-v3.6-text-to-3d.json)、[图生](examples/hunyuan3d-v3.6-image-to-3d.json)。
+- Seed Audio 1.5 按输出分为[音频生成](examples/dola-seed-audio-1.5.json)、[音频分轨](examples/dola-seed-audio-1.5-separation.json)、[视频翻配](examples/dola-seed-audio-1.5-video-dubbing.json)、视频配音（只输出音频：[海外](examples/dola-seed-audio-1.5-video-voice-over.json)、[国内](examples/doubao-seed-audio-1.5-video-voice-over.json)）。分轨输出所有音轨及 `stems_json`，翻配同时输出视频与独立音轨。
+- [Anima Base](examples/Anima-base-t2i.json)是独立文生图节点。现有 LLM 下拉框新增 [Muse Spark Open](examples/zhenzhen-muse-spark-open.json)、[MiniMax M3](examples/minimax-minimax-m3.json) 和 [MiniMax M3.1 Flash](examples/minimax-minimax-m3.1-flash.json)。
+
 ## v0.28.14（2026-11-29）
 
 ### Moss Image JC
