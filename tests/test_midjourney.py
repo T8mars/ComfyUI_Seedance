@@ -189,7 +189,8 @@ class MidjourneyActionSpecTests(unittest.TestCase):
         ))
 
     def test_nineteen_example_workflows_cover_all_operations(self):
-        paths = sorted((PLUGIN_ROOT / "examples").glob("midjourney-*.json"))
+        paths = sorted(p for p in (PLUGIN_ROOT / "examples").glob("midjourney-*.json")
+                       if not p.name.startswith("midjourney-niji8-"))
         self.assertEqual(len(paths), 19)
         selected = set()
         for path in paths:
@@ -213,6 +214,8 @@ class MidjourneyActionSpecTests(unittest.TestCase):
             for name in ("speed", "size", "quality", "version", "direction")
         }
         for path in sorted((PLUGIN_ROOT / "examples").glob("midjourney-*.json")):
+            if path.name.startswith("midjourney-niji8-"):
+                continue
             workflow = json.loads(path.read_text(encoding="utf-8"))
             for node in workflow["nodes"]:
                 if node["type"] != "Midjourney_Multi_Action":
@@ -308,6 +311,93 @@ class MidjourneyActionSpecTests(unittest.TestCase):
 class MidjourneyPayloadTests(unittest.TestCase):
     def setUp(self):
         self.node = nodes.MidjourneyMultiAction()
+
+    def test_niji8_accepted_forms_and_omits_quality(self):
+        common = dict(prompt="An anime paper boat.", size="1:1", quality="1")
+        for overrides, expected in (
+            ({"version": "niji 8"}, {"version": "niji 8"}),
+            ({"version": "niji 8", "niji": True}, {"version": "niji 8"}),
+            ({"version": "8", "niji": True}, {"version": "8", "niji": True}),
+            ({"version": "8.2", "prompt": "An anime paper boat. --niji 8"}, {"prompt": "An anime paper boat. --niji 8"}),
+        ):
+            payload = self.node._build_payload("midjourney-imagine", materials(), **{**common, **overrides})
+            self.assertEqual(payload, {"prompt": common["prompt"], "size": "1:1", **expected})
+        self.assertTrue(self.node.VALIDATE_INPUTS(operation="midjourney-imagine", version="niji 8"))
+
+    def test_niji_toggle_defaults_only_when_no_version_was_supplied(self):
+        common = dict(prompt="An anime paper boat.", size="1:1", quality="1")
+        expected = {"prompt": common["prompt"], "size": "1:1", "version": "8", "niji": True}
+        for version in ({}, {"version": "unset"}, {"version": ""}):
+            with self.subTest(version=version):
+                self.assertEqual(self.node._build_payload("midjourney-imagine", materials(),
+                                                          **common, **version, niji=True), expected)
+        urls = ["https://example.test/ref.png"]
+        self.assertEqual(
+            self.node._build_payload("midjourney-edits", materials(urls), **common, version="unset", niji=True),
+            {**expected, "image_urls": urls},
+        )
+        self.assertEqual(self.node._build_payload("midjourney-imagine", materials(),
+                                                 **common, version="unset", niji=False), common)
+        for explicit in ({"version": "7"}, {"prompt": "A boat --niji 7"}, {"extra": "--niji 6"}):
+            with self.subTest(explicit=explicit):
+                self.assertEqual(
+                    self.node._build_payload("midjourney-imagine", materials(), **{**common, **explicit}, niji=True),
+                    {**common, **explicit, "niji": True},
+                )
+
+    def test_niji8_imagine_edits_and_documented_rejections(self):
+        common = dict(prompt="An anime paper boat.", version="niji 8")
+        for extra, field in (
+            ({"cref": "https://example.test/ref.png"}, "cref"),
+            ({"dref": "https://example.test/ref.png"}, "dref"),
+            ({"cw": 0}, "cw"), ({"dw": 0.0}, "dw"), ({"stop": 10}, "stop"),
+            ({"iw": 2.1}, "iw"), ({"size": "custom", "custom_size": "15:1"}, "aspect ratio"),
+            ({"prompt": "A boat --niji 8 --q 2"}, "quality"),
+            ({"prompt": "A boat --niji 8 --v 8.2"}, "conflicting"),
+            ({"draft": True, "hd": True}, "cannot be used together"),
+            ({"hd": True, "prompt": "A boat --draft"}, "cannot be used together"),
+        ):
+            with self.subTest(extra=extra), self.assertRaisesRegex(client.SeedanceAPIError, field):
+                self.node._build_payload("midjourney-imagine", materials(), **{**common, **extra})
+        for flag in ("draft", "hd"):
+            b = self.node._build_payload("midjourney-imagine", materials(), **common, **{flag: True})
+            self.assertTrue(b[flag])
+        for ratio in ("1:14", "14:1"):
+            b = self.node._build_payload("midjourney-imagine", materials(), **common, size="custom", custom_size=ratio)
+            self.assertEqual(b["size"], ratio)
+        refs = materials(["https://example.test/image.png"] * 4)
+        edit = self.node._build_payload("midjourney-edits", refs, **common, hd=True)
+        self.assertEqual(len(edit["image_urls"]), 4)
+        with self.assertRaisesRegex(client.SeedanceAPIError, "does not support draft"):
+            self.node._build_payload("midjourney-edits", refs, **common, draft=True)
+        with self.assertRaisesRegex(client.SeedanceAPIError, "does not support draft"):
+            self.node._build_payload("midjourney-edits", refs, **{**common, "prompt": "A boat --draft"})
+        with self.assertRaisesRegex(client.SeedanceAPIError, "1-4 images"):
+            self.node._build_payload("midjourney-edits", materials(["https://example.test/image.png"] * 5), **common)
+        with self.assertRaisesRegex(client.SeedanceAPIError, "draft requires"):
+            self.node._build_payload("midjourney-imagine", materials(), **{**common, "version": "7"},
+                                     niji=True, draft=True)
+        fallback_draft = self.node._build_payload("midjourney-imagine", materials(),
+                                                 **{**common, "version": "unset"}, niji=True, draft=True)
+        self.assertEqual((fallback_draft["version"], fallback_draft["niji"], fallback_draft["draft"]), ("8", True, True))
+
+    def test_four_niji8_workflows_and_seed_layout(self):
+        names = list(nodes.MidjourneyMultiAction.INPUT_TYPES()["required"])
+        for mode in ("imagine", "edits", "hd", "draft"):
+            path = PLUGIN_ROOT / "examples" / f"midjourney-niji8-{mode}.json"
+            graph = json.loads(path.read_text(encoding="utf-8"))
+            cfg, node = graph["nodes"][:2]
+            self.assertEqual(cfg["widgets_values"], ["https://api.seedance.nz", ""])
+            values = list(node["widgets_values"])
+            self.assertEqual(values.pop(names.index("seed") + 1), "fixed")
+            widget = dict(zip(names, values))
+            self.assertEqual(widget["version"], "unset")
+            self.assertIs(widget["niji"], True)
+            self.assertEqual(widget["operation"], "midjourney-edits" if mode == "edits" else "midjourney-imagine")
+            self.assertEqual(widget["hd"], mode == "hd")
+            self.assertEqual(widget["draft"], mode == "draft")
+            self.assertEqual(node["inputs"][0]["link"] is not None, mode == "edits")
+            self.assertEqual(graph["links"][-1][2], 4 if mode == "draft" else 0)
 
     def test_every_action_builds_only_its_whitelisted_fields(self):
         for operation in EXPECTED_OPERATIONS:
@@ -990,6 +1080,25 @@ class MidjourneyClientTests(unittest.TestCase):
 class MidjourneyExecutionTests(unittest.TestCase):
     def setUp(self):
         self.node = nodes.MidjourneyMultiAction()
+
+    def test_niji8_draft_retains_all_24_artifacts_and_grid(self):
+        images = [f"https://example.test/{i}.png" for i in range(24)]
+        grid = "https://example.test/grid.png"
+        final = {"data": {"status": "SUCCESS", "image_urls": images, "grid_image_url": grid}}
+        with (
+            patch.object(nodes, "get_config", return_value={}),
+            patch.object(nodes, "submit_midjourney_action", return_value=("fake-task", final)) as submit,
+            patch.object(nodes, "download_image_with_path", side_effect=lambda url, **_: (object(), url.rsplit("/", 1)[-1])) as download,
+        ):
+            result = self.node.execute(operation="midjourney-imagine", prompt="Paper boats",
+                                       version="niji 8", draft=True, quality="1")["result"]
+        self.assertEqual(len(result), 17)
+        self.assertEqual(download.call_count, 25)
+        self.assertEqual(json.loads(result[11]), [*images, grid])
+        self.assertEqual(json.loads(result[13])[-1], "grid.png")
+        self.assertEqual(json.loads(result[15]), [])
+        self.assertTrue(submit.call_args.args[1]["draft"])
+        self.assertNotIn("quality", submit.call_args.args[1])
 
     def test_describe_immediate_text_does_not_poll(self):
         submit_response = {

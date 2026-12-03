@@ -24,6 +24,15 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.16（2026-12-03）
+
+### Midjourney Niji 8
+
+开启 `niji` 并将 `version` 设为 `unset` 时，节点会自动请求 Niji 8，不必再选版本。也可直接选 `niji 8`、开启 `niji` 并选版本 `8`，或在提示词写 `--niji 8`。普通模式仍默认 `8.2`；要继续用 Niji 7，可开启开关并明确选 `7`。
+
+- [文生图](examples/midjourney-niji8-imagine.json) · [指令编辑（1–4 张图）](examples/midjourney-niji8-edits.json) · [原生高清](examples/midjourney-niji8-hd.json) · [24 张草图](examples/midjourney-niji8-draft.json)
+- Niji 8 不发送质量控件，拒绝角色／深度参考参数和提前停止。草图仅用于 Imagine，不能同时开启 HD；草图工作流保存拼图，所有结果地址和本地路径见节点的 JSON 输出。
+
 ## v0.28.15（2026-12-02）
 
 ### 混元 3D v3.6、Seed Audio 1.5、Anima Base 与 LLM

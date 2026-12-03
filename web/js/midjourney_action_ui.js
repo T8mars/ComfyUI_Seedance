@@ -42,13 +42,15 @@ const SIZE_OPTIONS = [
     "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "custom",
 ];
 const CUSTOM_SIZE_WIDGET_INDEX = 4;
+const SEED_CONTROL_WIDGET_INDEX = 10;
 const CURRENT_WIDGET_VALUE_COUNT = 48;
 const LEGACY_DIMENSION_VALUES = new Set(["unset", "SQUARE", "PORTRAIT", "LANDSCAPE"]);
+const SEED_CONTROL_VALUES = new Set(["fixed", "increment", "decrement", "randomize"]);
 const FRIENDLY_COMBOS = {
     speed: { values: ["relax", "fast", "turbo"], fallback: "relax" },
     dimensions: { values: ["SQUARE", "PORTRAIT", "LANDSCAPE"], fallback: "SQUARE" },
     quality: { values: ["1", "0.25", "0.5", "2"], fallback: "1" },
-    version: { values: ["8.2", "8.1", "7", "6.1", "6", "5.2", "5.1", "5"], fallback: "8.2" },
+    version: { values: ["8.2", "8.1", "7", "6.1", "6", "5.2", "5.1", "5", "8", "niji 8", "unset"], fallback: "8.2" },
     direction: { values: ["right", "left", "up", "down"], fallback: "right" },
 };
 const IMAGE_FIELDS = [
@@ -186,19 +188,20 @@ function normalizeFriendlyWidgets(node) {
     }
 }
 
-function migrateLegacyWidgetValues(config) {
+function migrateLegacyWidgetValues(config, seedControl) {
     const values = config?.widgets_values;
     if (!Array.isArray(values)) {
         return;
     }
-    const looksLegacy = (
-        values.length < CURRENT_WIDGET_VALUE_COUNT
-        || LEGACY_DIMENSION_VALUES.has(String(values[CUSTOM_SIZE_WIDGET_INDEX] ?? ""))
-    );
-    if (!looksLegacy) {
-        return;
+    const at = (index) => String(values[index] ?? "");
+    if (LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX))
+        || (values.length < CURRENT_WIDGET_VALUE_COUNT && !LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX + 1)))) {
+        values.splice(CUSTOM_SIZE_WIDGET_INDEX, 0, "");
     }
-    values.splice(CUSTOM_SIZE_WIDGET_INDEX, 0, "");
+    if (values.length === CURRENT_WIDGET_VALUE_COUNT - 1 && !SEED_CONTROL_VALUES.has(at(SEED_CONTROL_WIDGET_INDEX))) {
+        // Existing examples already have custom_size, but predate the serialized seed control.
+        values.splice(SEED_CONTROL_WIDGET_INDEX, 0, seedControl ?? "randomize");
+    }
 }
 
 function activeFields(node) {
@@ -221,6 +224,23 @@ function activeFields(node) {
     }
     if (String(widgetByName(node, "size")?.value ?? "1:1") !== "custom") {
         fields.delete("custom_size");
+    }
+    const version = String(widgetByName(node, "version")?.value ?? "").trim();
+    const prompt = String(widgetByName(node, "prompt")?.value ?? "");
+    const extra = String(widgetByName(node, "extra")?.value ?? "");
+    const explicitVersionFlag = /(?:^|\s)--(?:niji|v|version)(?:\s+|=)\d+(?:\.\d+)?(?=\s|$)/i.test(prompt + " " + extra);
+    const niji = widgetByName(node, "niji")?.value && !node.inputs?.some((input) => input.name === "niji" && input.link != null);
+    const niji8 = version === "niji 8" || (niji && (version === "8" || ((!version || version === "unset") && !explicitVersionFlag)))
+        || /(?:^|\s)--niji\s+8(?=\s|$)/i.test(prompt);
+    if (niji8 && !node.inputs?.some((input) => input.name === "version" && input.link != null)) {
+        fields.delete("quality");
+        // Leave any already-set incompatible controls accessible so they can be cleared without losing saved values.
+        for (const [name, minimum] of [["cw", -1], ["dw", -1], ["stop", 0]]) {
+            if (Number(widgetByName(node, name)?.value ?? minimum) <= minimum) fields.delete(name);
+        }
+        for (const name of ["cref", "dref"]) {
+            if (!String(widgetByName(node, name)?.value ?? "").trim()) fields.delete(name);
+        }
     }
     return fields;
 }
@@ -279,6 +299,10 @@ app.registerExtension({
             wrapRefreshWidget(this, "operation");
             wrapRefreshWidget(this, "modal_mode");
             wrapRefreshWidget(this, "size");
+            wrapRefreshWidget(this, "version");
+            wrapRefreshWidget(this, "niji");
+            wrapRefreshWidget(this, "prompt");
+            wrapRefreshWidget(this, "extra");
             refreshMidjourneyNode(this);
             return result;
         };
@@ -286,7 +310,7 @@ app.registerExtension({
         const originalOnConfigure = nodeType.prototype.onConfigure;
         nodeType.prototype.onConfigure = function () {
             this.seedanceMidjourneyAllowedOperations = allowedOperations;
-            migrateLegacyWidgetValues(arguments[0]);
+            migrateLegacyWidgetValues(arguments[0], widgetByName(this, "control_after_generate")?.value);
             const result = originalOnConfigure?.apply(this, arguments);
             normalizeFriendlyWidgets(this);
             refreshMidjourneyNode(this);

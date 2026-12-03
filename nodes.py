@@ -24,6 +24,7 @@ import copy
 import json
 import math
 import mimetypes
+import re
 from functools import wraps
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -1351,6 +1352,7 @@ FLOWMUSIC_ACTION_SPECS: Dict[str, Dict[str, Any]] = {
 FLOWMUSIC_OPERATIONS = list(FLOWMUSIC_ACTION_SPECS)
 
 MIDJOURNEY_SPEEDS = ["relax", "fast", "turbo", "unset"]
+MIDJOURNEY_NIJI8 = "niji 8"
 MIDJOURNEY_VERSIONS = [
     "8.2",
     "8.1",
@@ -1361,6 +1363,8 @@ MIDJOURNEY_VERSIONS = [
     "5.1",
     "5.2",
     "unset",
+    "8",
+    MIDJOURNEY_NIJI8,
 ]
 MIDJOURNEY_DIMENSIONS = ["SQUARE", "PORTRAIT", "LANDSCAPE", "unset"]
 MIDJOURNEY_QUALITIES = ["1", "0.25", "0.5", "2", "unset"]
@@ -16587,7 +16591,7 @@ class MidjourneyMultiAction:
                 MIDJOURNEY_VERSIONS,
                 {
                     "default": "8.2",
-                    "tooltip": "Midjourney version; default 8.2. | Midjourney 版本，默认 8.2。",
+                    "tooltip": "Default 8.2. Select niji 8, or enable niji with version unset. | 默认 8.2。虹图 8 可直接选 niji 8，或开启 niji 并将版本设为 unset。",
                 },
             ),
             "seed": (
@@ -16611,7 +16615,7 @@ class MidjourneyMultiAction:
                 {"default": -1, "min": -1, "max": 3000, "step": 1},
             ),
             "tile": ("BOOLEAN", {"default": False}),
-            "niji": ("BOOLEAN", {"default": False}),
+            "niji": ("BOOLEAN", {"default": False, "tooltip": "When enabled with no version, use Niji 8. | 开启后，不指定版本即使用虹图 8。"}),
             "iw": (
                 "FLOAT",
                 {"default": -1.0, "min": -1.0, "max": 3.0, "step": 0.1},
@@ -16974,10 +16978,55 @@ class MidjourneyMultiAction:
         return value
 
     @staticmethod
-    def _validate_structured_compatibility(payload: Dict[str, Any]):
+    def _validate_structured_compatibility(payload: Dict[str, Any], operation: str):
         """Validate documented version gates for structured Imagine flags."""
+        if operation not in {"midjourney-imagine", "midjourney-edits"}:
+            return
         version = str(payload.get("version") or "").strip()
         niji = bool(payload.get("niji"))
+        prompt = str(payload.get("prompt") or "")
+        flag_text = prompt + " " + str(payload.get("extra") or "")
+        niji8_prompt = bool(re.search(r"(?<!\S)--niji\s+8(?=\s|$)", prompt, re.I))
+        explicit_version_flag = re.search(
+            r"(?<!\S)--(?:niji|v|version)(?:\s+|=)\d+(?:\.\d+)?(?=\s|$)", flag_text, re.I
+        )
+        if niji and not version and not explicit_version_flag:
+            # The upstream default is Niji 7. Select Niji 8 explicitly for the node's toggle.
+            payload["version"] = version = "8"
+        niji8 = niji8_prompt or version == MIDJOURNEY_NIJI8 or niji and version == "8"
+        flags = set(re.findall(r"(?<!\S)--([a-z][a-z0-9_-]*)(?=\s|=|$)",
+                               flag_text, re.I))
+        flags = {flag.lower() for flag in flags}
+        draft = bool(payload.get("draft") or "draft" in flags)
+        hd = bool(payload.get("hd") or "hd" in flags)
+
+        if draft and hd:
+            raise SeedanceAPIError("hd and draft cannot be used together | 高清与草图不能同时使用")
+        if niji8:
+            if niji8_prompt:
+                # Structured version otherwise overrides the documented prompt-based selection.
+                if flags & {"v", "version"}:
+                    raise SeedanceAPIError("Use --niji 8 without a conflicting --v / --version")
+                payload.pop("version", None)
+                payload.pop("niji", None)
+            elif version == MIDJOURNEY_NIJI8:
+                payload.pop("niji", None)
+            # The required quality widget defaults to 1 for legacy versions; Niji 8 has no quality control.
+            payload.pop("quality", None)
+            for field in ("cref", "cw", "dref", "dw", "stop"):
+                if field in payload or field in flags:
+                    raise SeedanceAPIError(f"{field} is not supported on Niji 8 | Niji 8 不支持 {field}")
+            if flags & {"q", "quality"}:
+                raise SeedanceAPIError("quality is not supported on Niji 8 | Niji 8 不支持质量参数")
+            if "size" in payload:
+                width, height = map(int, payload["size"].split(":"))
+                if max(width, height) > 14 * min(width, height):
+                    raise SeedanceAPIError("Niji 8 aspect ratio must be between 1:14 and 14:1")
+            if payload.get("iw", 0) > 2:
+                raise SeedanceAPIError("Niji 8 image weight (iw) must be between 0 and 2")
+            if operation == "midjourney-edits" and draft:
+                raise SeedanceAPIError("Niji 8 instruction editing does not support draft; use Imagine")
+            return
 
         if niji and version and version not in {"5", "6", "7"}:
             raise SeedanceAPIError(
@@ -16989,14 +17038,13 @@ class MidjourneyMultiAction:
                 "raw requires version 5.1 or newer | raw 需要 version 5.1 或更高"
             )
         if (
-            payload.get("draft")
-            and version
-            and version not in {"7", "8.1", "8.2"}
+            draft
+            and (niji or version and version not in {"7", "8.1", "8.2"})
         ):
             raise SeedanceAPIError(
-                "draft requires version 7 or newer | draft 需要 version 7 或更高"
+                "draft requires Midjourney 7/8.1/8.2 or Niji 8 | 草图需用支持的版本"
             )
-        if payload.get("hd") and version and version not in {"8.1", "8.2"}:
+        if hd and (niji or version and version not in {"8.1", "8.2"}):
             raise SeedanceAPIError(
                 "hd supports only version 8.1 or 8.2 | "
                 "hd 仅支持 version 8.1 或 8.2"
@@ -17133,7 +17181,7 @@ class MidjourneyMultiAction:
             if field in allowed and bool(kwargs.get(field, False)):
                 payload[field] = True
 
-        self._validate_structured_compatibility(payload)
+        self._validate_structured_compatibility(payload, operation)
 
         if "metadata" in allowed:
             metadata = self._metadata(kwargs.get("metadata_json"))

@@ -4,6 +4,15 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.16 - 2026-12-03
+
+### Midjourney Niji 8
+
+Enable `niji` and leave `version` at `unset` to request Niji 8 automatically. You can also select `niji 8` directly, pair the toggle with version `8`, or write `--niji 8` in the prompt. The ordinary Midjourney default remains `8.2`. To keep using Niji 7, enable the toggle and select `7` explicitly.
+
+- [Imagine](examples/midjourney-niji8-imagine.json) · [instruction editing (1–4 images)](examples/midjourney-niji8-edits.json) · [native HD](examples/midjourney-niji8-hd.json) · [24-image draft](examples/midjourney-niji8-draft.json)
+- Niji 8 omits the quality widget from requests and rejects character/depth references and early stop. Draft is Imagine-only and cannot be combined with HD. The draft example saves the grid; URL and path lists remain available.
+
 ## v0.28.15 - 2026-12-02
 
 ### Hunyuan 3D 3.6, Seed Audio 1.5, Anima Base and LLM models
