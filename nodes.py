@@ -17832,9 +17832,9 @@ class _Dec06Image(SeedanceImageNodeBase):
     def INPUT_TYPES(cls):
         s = dec06_models
         required, optional = {}, {}
-        if cls.MODEL in (s.RMBG, s.KANDINSKY):
+        if cls.MODEL in (*s.ALPHA_LIMITS_MP, s.KANDINSKY):
             required["image1"] = ("IMAGE",)
-        if cls.MODEL != s.KANDINSKY:
+        if cls.MODEL not in (s.KANDINSKY, s.BEN3):
             required["prompt"] = ("STRING", {"default": "", "multiline": True})
         if cls.MODEL in (s.FLUX, s.RECRAFT):
             required["aspect_ratio"] = ((["api_default", *s.FLUX_RATIOS], {"default": "api_default"})
@@ -17904,6 +17904,13 @@ class RMBG3BackgroundRemoval(_Dec06Image):
     RETURN_NAMES = (*_Dec06Image.RETURN_NAMES, "mask")
 
 
+class BEN3BackgroundRemoval(_Dec06Image):
+    MODEL = dec06_models.BEN3
+    ALPHA = True
+    RETURN_TYPES = RMBG3BackgroundRemoval.RETURN_TYPES
+    RETURN_NAMES = RMBG3BackgroundRemoval.RETURN_NAMES
+
+
 class KandinskyImageSR2(_Dec06Image):
     MODEL = dec06_models.KANDINSKY
 
@@ -17924,6 +17931,12 @@ class _Dec06Video(_LegacyReferenceVideo):
         if cls.FAMILY == "flash":
             return {"required": {"video1": ("VIDEO", {"tooltip": "MP4/MOV, <=60s and long edge <2560px"})},
                     "optional": optional}
+        if cls.FAMILY == "relay":
+            return {"required": {
+                "video1": ("VIDEO", {"tooltip": "MP4/MOV, <=30 fps, long edge <=1920px, <=60s; shorter at higher resolutions. | 仅 MP4/MOV，帧率、长边和时长受限。"}),
+                "detail": ("FLOAT", {"default": 0.75, "min": 0.5, "max": 1.0, "step": 0.01,
+                                     "tooltip": "Controls details, not output dimensions. | 调节细节强度，不改变放大倍数。"}),
+            }, "optional": optional}
         vivix = cls.FAMILY == "vivix"
         required = {
             "model": (s.VIVIX if vivix else s.PIXVERSE,),
@@ -17961,6 +17974,10 @@ class _Dec06Video(_LegacyReferenceVideo):
 
 class FlashVSRPlus2K(_Dec06Video):
     FAMILY = "flash"
+
+
+class RelayVSRX2(_Dec06Video):
+    FAMILY = "relay"
 
 
 class VivixW12Video(_Dec06Video):
@@ -18013,6 +18030,8 @@ class MAITranscribe25:
 
 
 NODE_CLASS_MAPPINGS = {
+    "ComfyUI_RelayVSR_X2": RelayVSRX2,
+    "ComfyUI_BEN3_Background_Removal": BEN3BackgroundRemoval,
     "ComfyUI_RMBG3_Background_Removal": RMBG3BackgroundRemoval,
     "ComfyUI_FlashVSR_Plus_2K": FlashVSRPlus2K,
     "ComfyUI_Kandinsky_ImageSR_2": KandinskyImageSR2,
@@ -18225,6 +18244,8 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "ComfyUI_RelayVSR_X2": "ComfyUI RelayVSR ×2 视频超分",
+    "ComfyUI_BEN3_Background_Removal": "ComfyUI BEN3 抠图 / 透明背景",
     "ComfyUI_RMBG3_Background_Removal": "ComfyUI RMBG 3.0 抠图 / 透明背景",
     "ComfyUI_FlashVSR_Plus_2K": "ComfyUI FlashVSR+ 视频放大 2K",
     "ComfyUI_Kandinsky_ImageSR_2": "ComfyUI Kandinsky ImageSR 2 图片放大",

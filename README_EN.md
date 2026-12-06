@@ -4,6 +4,11 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.18 - 2026-12-07
+
+- [RelayVSR ×2](examples/comfyui-relayvsr-x2.json) doubles both dimensions of one MP4/MOV. It returns 10-bit HEVC MP4; `detail` changes detail strength. The workflow preserves the codec. If the browser cannot preview HEVC, play the saved file locally.
+- [BEN3 background removal](examples/comfyui-ben3-background-removal.json) processes one image without a prompt. The workflow combines the result with its alpha mask and saves a transparent PNG. Existing RMBG 3.0 workflows are unchanged.
+
 ## v0.28.17 - 2026-12-06
 
 - The Seedance LLM selector adds Qwen4 35B A3B and MiniMax M4 and retains Muse Spark Open.

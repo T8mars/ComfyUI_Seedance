@@ -31,6 +31,7 @@ IMAGE_ENV_NAME = "SEEDANCE_IMAGE_CONCURRENCY"
 VIDEO_ENV_NAME = "SEEDANCE_VIDEO_CONCURRENCY"
 
 PURE_IMAGE_NODE_KEYS = (
+    "ComfyUI_BEN3_Background_Removal",
     "ComfyUI_RMBG3_Background_Removal",
     "ComfyUI_Kandinsky_ImageSR_2",
     "Flux_3_1_Image",
@@ -71,6 +72,7 @@ PURE_IMAGE_NODE_KEYS = (
 )
 
 PURE_VIDEO_NODE_KEYS = (
+    "ComfyUI_RelayVSR_X2",
     "ComfyUI_FlashVSR_Plus_2K",
     "Vivix_W1_2_Video",
     "PixVerse_V6_Max_Video",

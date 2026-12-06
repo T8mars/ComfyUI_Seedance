@@ -10,7 +10,11 @@ from .media import video_to_bytes
 from .nov21_models import audio_bytes, boolean, choice, image_bytes, text
 
 RMBG = "comfyui-rmbg3-background-removal"
+BEN3 = "comfyui-ben3-background-removal"
 FLASH = "comfyui-flashvsr-plus-2k"
+RELAY = "comfyui-relayvsr-x2"
+ALPHA_LIMITS_MP = {RMBG: 50, BEN3: 64}
+RELAY_DURATION_LIMITS = {(1920, 1080): {24: 26, 30: 21}, (1280, 720): {24: 60, 30: 48}}
 KANDINSKY = "comfyui-kandinsky-imagesr-2"
 FLUX = "flux-3.1-image"
 RECRAFT = "recraft-v2"
@@ -41,7 +45,7 @@ def number(options, field, low, high, default):
 
 def image_request(kind, kwargs, strict=False):
     data = {"model": kind}
-    cap = 10 if kind == FLUX else 1 if kind in (RMBG, KANDINSKY) else 0
+    cap = 10 if kind == FLUX else 1 if kind in (*ALPHA_LIMITS_MP, KANDINSKY) else 0
     images = slots(kwargs, "image", cap)
     if kind in (FLUX, RECRAFT):
         data["prompt"] = text(kwargs, "prompt", 10000, required=strict).strip()
@@ -56,14 +60,14 @@ def image_request(kind, kwargs, strict=False):
         seed = number(kwargs, "seed", -1, 2**53 - 1, -1)
         if seed != -1:
             data["seed"] = seed
-    if kind in (RMBG, KANDINSKY):
+    if kind in (*ALPHA_LIMITS_MP, KANDINSKY):
         if strict and len(images) != 1:
             raise SeedanceAPIError("Connect exactly one image")
         if kind == RMBG:
             prompt = text(kwargs, "prompt", 300).strip()
             if prompt:
                 data["prompt"] = prompt
-        else:
+        elif kind == KANDINSKY:
             data["metadata"] = {"resolution": choice(kwargs, "resolution", ["2k", "4k"])}
     return data, images
 
@@ -71,24 +75,34 @@ def image_request(kind, kwargs, strict=False):
 def encode_images(kind, images, body):
     result = []
     for index, image in images:
+        shape = getattr(image, "shape", ())
+        if len(shape) == 4:
+            height, width = shape[1:3]
+            limit = ALPHA_LIMITS_MP.get(kind)
+            if limit and (min(height, width) < 256 or height * width > limit * 1_000_000):
+                raise SeedanceAPIError(f"{kind} requires both sides >=256px and at most {limit} MP")
+            if kind == KANDINSKY:
+                cap = {"2k": 2048, "4k": 4096}[body["metadata"]["resolution"]]
+                if max(height, width) >= cap:
+                    raise SeedanceAPIError(f"Input long edge must be below {cap}px for the selected resolution")
         data = image_bytes(image, f"image{index}")
-        height, width = image.shape[1:3]
-        if kind == RMBG and (min(height, width) < 256 or height * width > 50_000_000):
-            raise SeedanceAPIError("RMBG 3.0 requires both sides >=256px and at most 50 MP")
-        if kind == KANDINSKY:
-            cap = {"2k": 2048, "4k": 4096}[body["metadata"]["resolution"]]
-            if max(height, width) >= cap:
-                raise SeedanceAPIError(f"Input long edge must be below {cap}px for the selected resolution")
         result.append((index, data))
     return result
 
 
 def video_request(family, kwargs, strict=False):
-    if family == "flash":
+    if family in {"flash", "relay"}:
         src = kwargs.get("video1")
+        metadata = {}
+        if family == "relay":
+            detail = kwargs.get("detail", 0.75)
+            if type(detail) not in (int, float) or not 0.5 <= detail <= 1:
+                raise SeedanceAPIError("RelayVSR detail must be a number in 0.5..1.0")
+            metadata["detail"] = detail
         if strict and src is None:
             raise SeedanceAPIError("Connect one MP4 or MOV video")
-        return {"model": FLASH, "metadata": {}}, {"image": [], "video": [(1, src)] if src is not None else [], "audio": []}
+        return {"model": FLASH if family == "flash" else RELAY, "metadata": metadata}, {
+            "image": [], "video": [(1, src)] if src is not None else [], "audio": []}
     pix = family == "pixverse"
     data = {"model": choice(kwargs, "model", PIXVERSE if pix else VIVIX),
             "prompt": text(kwargs, "prompt", required=strict).strip(),
@@ -125,12 +139,32 @@ def video_request(family, kwargs, strict=False):
     return data, refs
 
 
+def validate_relay_source(data, ext):
+    if ext not in {"mp4", "mov"}:
+        raise SeedanceAPIError("RelayVSR needs MP4 or MOV")
+    try:
+        source = probe_video(data, ext, include_fps=True)
+    except Exception as exc:
+        raise SeedanceAPIError("RelayVSR could not read the video stream; use a valid MP4 or MOV") from exc
+    size = tuple(sorted((source["width"], source["height"]), reverse=True))
+    duration, fps = source["duration"], source["fps"]
+    if not (isfinite(duration) and 0 < duration <= 60 and 0 < size[1] <= size[0] <= 1920
+            and isfinite(fps) and 0 < fps <= 30):
+        raise SeedanceAPIError("RelayVSR needs a video <=60s, <=30 fps, with long edge <=1920px")
+    # Apply only the exact limits stated in the API table. Other profiles are decided by the server.
+    limit = RELAY_DURATION_LIMITS.get(size, {}).get(fps, 60)
+    if duration > limit:
+        raise SeedanceAPIError(f"RelayVSR {size[0]}x{size[1]} at {fps:g} fps supports at most {limit}s")
+
+
 def prepare_video(family, kwargs):
     body, refs = video_request(family, kwargs, strict=True)
     media = [("images", f"image{index}.png", "image/png", image_bytes(image, f"image{index}"))
              for index, image in refs["image"]]
     for index, video in refs["video"]:
         data, ext = video_to_bytes(video)
+        if family == "relay":
+            validate_relay_source(data, ext)
         if family == "flash":
             if ext not in {"mp4", "mov"}:
                 raise SeedanceAPIError("FlashVSR+ needs MP4 or MOV")

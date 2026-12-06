@@ -136,7 +136,7 @@ def image_bytes(image, encode, element=False):
     return data
 
 
-def probe_video(data, extension):
+def probe_video(data, extension, *, include_fps=False):
     try:
         import av
     except ImportError:
@@ -148,7 +148,10 @@ def probe_video(data, extension):
                 raise SeedanceAPIError("Kling 4 requires a decodable video stream")
             duration = (float(stream.duration * stream.time_base) if stream.duration is not None
                         else float(container.duration or 0) / 1000000)
-            return {"width": stream.width, "height": stream.height, "duration": duration}
+            result = {"width": stream.width, "height": stream.height, "duration": duration}
+            if include_fps:
+                result["fps"] = float(stream.average_rate or 0)
+            return result
     executable = Path(_find_ffmpeg()).with_name("ffprobe.exe" if os.name == "nt" else "ffprobe")
     if not executable.is_file():
         raise SeedanceAPIError("Video validation requires PyAV or ffprobe beside FFmpeg")
@@ -161,8 +164,15 @@ def probe_video(data, extension):
         stream = next((stream for stream in info.get("streams", []) if stream.get("codec_type") == "video"), None)
         if stream is None:
             raise SeedanceAPIError("Kling 4 requires a decodable video stream")
-        return {"width": stream["width"], "height": stream["height"],
-                "duration": float(stream.get("duration") or info.get("format", {}).get("duration") or 0)}
+    result = {"width": stream["width"], "height": stream["height"],
+              "duration": float(stream.get("duration") or info.get("format", {}).get("duration") or 0)}
+    if include_fps:
+        from fractions import Fraction
+        try:
+            result["fps"] = float(Fraction(stream.get("avg_frame_rate") or "0"))
+        except (ValueError, ZeroDivisionError):
+            result["fps"] = 0.0
+    return result
 
 
 def validate_local_video(data, extension, element=False):

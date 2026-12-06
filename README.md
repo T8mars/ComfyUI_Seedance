@@ -24,6 +24,11 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.18（2026-12-07）
+
+- [RelayVSR ×2](examples/comfyui-relayvsr-x2.json)：接入一条 MP4/MOV，输出宽高各两倍的 HEVC 10 位 MP4；`detail` 调节细节，不改变尺寸。示例保留视频编码；浏览器不支持预览时，可用本地播放器打开输出。
+- [BEN3 透明抠图](examples/comfyui-ben3-background-removal.json)：无需提示词，支持单图；示例把图像与透明度合并后保存为 PNG。原 RMBG 3.0 工作流不变。
+
 ## v0.28.17（2026-12-06）
 
 - Seedance LLM 新增 Qwen4 35B A3B、MiniMax M4，保留 Muse Spark Open。
