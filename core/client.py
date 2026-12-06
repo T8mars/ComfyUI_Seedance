@@ -2069,6 +2069,7 @@ def transcribe_audio(
     response_format: str,
     config: Dict[str, Any],
     logger_prefix: str = "Whisper_Transcription",
+    extra_form: Optional[List[Tuple[str, str]]] = None,
 ) -> Tuple[str, str]:
     """POST /v1/audio/transcriptions and return (text, response_string).
 
@@ -2082,6 +2083,9 @@ def transcribe_audio(
         "model": model,
         "response_format": response_format,
     }
+    if extra_form:
+        # A list preserves the repeated timestamp_granularities[] fields.
+        data = [*data.items(), *extra_form]
     files = {
         "file": (filename, file_bytes, mime_type),
     }

@@ -24,6 +24,13 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.17（2026-12-06）
+
+- Seedance LLM 新增 Qwen4 35B A3B、MiniMax M4，保留 Muse Spark Open。
+- 新增 RMBG 3.0 透明抠图、FlashVSR+ 2K 视频放大及 Kandinsky 2K/4K 图片放大。[透明 PNG 工作流](examples/comfyui-rmbg3-background-removal.json)已连接原始透明度。
+- Vivix W1.2 海外四档共用一个节点，支持文生、首尾帧和多模态参考；PixVerse V6 Max 国内／海外文生和单图共用一个节点。
+- 独立节点：[FLUX 3.1 文生图](examples/flux-3.1-image.json)和[参考图编辑](examples/flux-3.1-image-edit.json)、[Recraft V2](examples/recraft-v2.json)、[MAI Transcribe 2.5](examples/mai-transcribe-2.5.json)（语言、时间戳、说话人选项）。Whisper 不变。
+
 ## v0.28.16（2026-12-03）
 
 ### Midjourney Niji 8

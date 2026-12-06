@@ -31,6 +31,10 @@ IMAGE_ENV_NAME = "SEEDANCE_IMAGE_CONCURRENCY"
 VIDEO_ENV_NAME = "SEEDANCE_VIDEO_CONCURRENCY"
 
 PURE_IMAGE_NODE_KEYS = (
+    "ComfyUI_RMBG3_Background_Removal",
+    "ComfyUI_Kandinsky_ImageSR_2",
+    "Flux_3_1_Image",
+    "Recraft_V2",
     "Ideogram_V4_6",
     "Ideogram_V4_6_Edit",
     "Kling_V4_Long_Image",
@@ -67,6 +71,9 @@ PURE_IMAGE_NODE_KEYS = (
 )
 
 PURE_VIDEO_NODE_KEYS = (
+    "ComfyUI_FlashVSR_Plus_2K",
+    "Vivix_W1_2_Video",
+    "PixVerse_V6_Max_Video",
     "Magi_2_Video",
     "Minimax_H3_ComfyUI_Max_10020_Token",
     "Minimax_H3_ComfyUI_Max_10021_Token",

@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -17820,7 +17820,207 @@ class SeedAudio15Separation(_SeedAudio15):
     OUTPUT_IS_LIST = (True, False, False, False, False, False)
 
 
+class _Dec06Image(SeedanceImageNodeBase):
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("image", "image_url", "task_id", "response")
+    ALPHA = False
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        s = dec06_models
+        required, optional = {}, {}
+        if cls.MODEL in (s.RMBG, s.KANDINSKY):
+            required["image1"] = ("IMAGE",)
+        if cls.MODEL != s.KANDINSKY:
+            required["prompt"] = ("STRING", {"default": "", "multiline": True})
+        if cls.MODEL in (s.FLUX, s.RECRAFT):
+            required["aspect_ratio"] = ((["api_default", *s.FLUX_RATIOS], {"default": "api_default"})
+                                        if cls.MODEL == s.FLUX else (s.RECRAFT_RATIOS, {"default": "1:1"}))
+        if cls.MODEL == s.KANDINSKY:
+            required["resolution"] = (["2k", "4k"], {"default": "2k"})
+        if cls.MODEL == s.FLUX:
+            required.update(resolution=(["api_default", *s.FLUX_RES], {"default": "api_default"}),
+                            quality=(["api_default", "high", "low"], {"default": "api_default"}),
+                            output_format=(["api_default", "jpeg", "png"], {"default": "api_default"}),
+                            seed=("INT", {"default": -1, "min": -1, "max": 2**53 - 1,
+                                          "tooltip": "-1 omits API seed | -1 不传 API 种子"}))
+            optional.update({f"image{i}": ("IMAGE",) for i in range(1, 11)})
+        optional.update(api_config=("SEEDANCE_CONFIG",), skip_error=("BOOLEAN", {"default": False}))
+        return {"required": required, "optional": optional}
+
+    @property
+    def _log_prefix(self):
+        return self.MODEL
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec06_models.image_request(cls.MODEL, kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _make_error_result(self, message):
+        output = super()._make_error_result(message)
+        if self.ALPHA:
+            image = output["result"][0]
+            output["result"] += (image.new_zeros(image.shape[:3]),)
+        return output
+
+    def _execute_inner(self, **kwargs):
+        body, images = dec06_models.image_request(self.MODEL, kwargs, True)
+        encoded = dec06_models.encode_images(self.MODEL, images, body)
+        config = get_config(kwargs.get("api_config"))
+        pbar = _make_progress_bar(100)
+        def progress(value):
+            if pbar:
+                pbar.update_absolute(int(value), 100)
+        for index, content in encoded:
+            body.setdefault("images", []).append(
+                upload_media(content, f"image{index}.png", "image/png", config, logger_prefix=self._log_prefix))
+        task = submit_image_task(body, config, logger_prefix=self._log_prefix)
+        progress(20)
+        final = poll_image_task(task, config, on_progress=lambda value: progress(20 + value * .75),
+                                logger_prefix=self._log_prefix)
+        url = extract_image_url(final)
+        if self.ALPHA:
+            image, mask = download_image_with_mask(url, logger_prefix=self._log_prefix)
+            suffix = (mask,)
+        else:
+            image = download_image(url, logger_prefix=self._log_prefix)
+            suffix = ()
+        progress(100)
+        response = json.dumps(final, ensure_ascii=False, indent=2)
+        return {"ui": {"text": [url, response]}, "result": (image, url, task, response) + suffix}
+
+
+class RMBG3BackgroundRemoval(_Dec06Image):
+    MODEL = dec06_models.RMBG
+    ALPHA = True
+    RETURN_TYPES = (*_Dec06Image.RETURN_TYPES, "MASK")
+    RETURN_NAMES = (*_Dec06Image.RETURN_NAMES, "mask")
+
+
+class KandinskyImageSR2(_Dec06Image):
+    MODEL = dec06_models.KANDINSKY
+
+
+class Flux31Image(_Dec06Image):
+    MODEL = dec06_models.FLUX
+
+
+class RecraftV2(_Dec06Image):
+    MODEL = dec06_models.RECRAFT
+
+
+class _Dec06Video(_LegacyReferenceVideo):
+    @classmethod
+    def INPUT_TYPES(cls):
+        s = dec06_models
+        optional = {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}
+        if cls.FAMILY == "flash":
+            return {"required": {"video1": ("VIDEO", {"tooltip": "MP4/MOV, <=60s and long edge <2560px"})},
+                    "optional": optional}
+        vivix = cls.FAMILY == "vivix"
+        required = {
+            "model": (s.VIVIX if vivix else s.PIXVERSE,),
+            "prompt": ("STRING", {"default": "", "multiline": True}),
+            "seconds": ("INT", {"default": 5, "min": 5 if vivix else 1, "max": 15}),
+            "resolution": (s.VIVIX_RES if vivix else s.PIX_RES,),
+            "ratio": (s.VIVIX_RATIOS if vivix else s.PIX_RATIOS,),
+        }
+        if vivix:
+            required.update(generation_type=(s.VIVIX_MODES, {"default": "auto", "tooltip":
+                "Auto: 1–2 images are frames. Pick reference to use them as references. | 1–2 张图默认视为首尾帧；当参考图用请选择 reference。"}),
+                pe_mode=(["standard", "enhanced"], {"default": "standard"}),
+                seed=("INT", {"default": -1, "min": -1, "max": 2147483647}))
+            optional = {**{f"{kind}{i}": (kind.upper(),) for kind, cap in s.VIVIX_CAPS.items()
+                           for i in range(1, cap + 1)}, **optional}
+        else:
+            required["generate_audio"] = ("BOOLEAN", {"default": True})
+            optional = {"image1": ("IMAGE",), **optional}
+        # The workflow generator reads widget option dictionaries for combo presets.
+        required = {key: (spec[0], {"default": spec[0][0]}) if len(spec) == 1 else spec
+                    for key, spec in required.items()}
+        return {"required": required, "optional": optional}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec06_models.video_request(cls.FAMILY, kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def prepare(self, kwargs):
+        return dec06_models.prepare_video(self.FAMILY, kwargs)
+
+
+class FlashVSRPlus2K(_Dec06Video):
+    FAMILY = "flash"
+
+
+class VivixW12Video(_Dec06Video):
+    FAMILY = "vivix"
+
+
+class PixVerseV6MaxVideo(_Dec06Video):
+    FAMILY = "pixverse"
+
+
+class MAITranscribe25:
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("text", "response")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "audio": ("AUDIO",),
+            "response_format": (dec06_models.MAI_FORMATS, {"default": "json"}),
+            "language": ("STRING", {"default": "", "tooltip": "Blank: automatic | 留空自动识别语言"}),
+            "timestamps": (dec06_models.MAI_TIMESTAMPS, {"default": "none"}),
+            "diarize": ("BOOLEAN", {"default": False}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec06_models.mai_fields(kwargs)
+            if strict and kwargs.get("audio") is None:
+                return "Connect one AUDIO input"
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def execute(self, **kwargs):
+        try:
+            fmt, fields = dec06_models.mai_fields(kwargs)
+            audio = dec06_models.audio_bytes(kwargs.get("audio"))
+            result = transcribe_audio(audio, "reference.wav", "audio/wav", dec06_models.MAI, fmt,
+                                      get_config(kwargs.get("api_config")), logger_prefix=dec06_models.MAI,
+                                      extra_form=fields)
+        except Exception as exc:
+            if not kwargs.get("skip_error"):
+                raise
+            result = ("", json.dumps({"error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False))
+        return {"ui": {"text": list(result)}, "result": result}
+
+
 NODE_CLASS_MAPPINGS = {
+    "ComfyUI_RMBG3_Background_Removal": RMBG3BackgroundRemoval,
+    "ComfyUI_FlashVSR_Plus_2K": FlashVSRPlus2K,
+    "ComfyUI_Kandinsky_ImageSR_2": KandinskyImageSR2,
+    "Vivix_W1_2_Video": VivixW12Video,
+    "PixVerse_V6_Max_Video": PixVerseV6MaxVideo,
+    "Flux_3_1_Image": Flux31Image,
+    "Recraft_V2": RecraftV2,
+    "MAI_Transcribe_2_5": MAITranscribe25,
     "Hunyuan3D_v3_6": Hunyuan3DV36,
     "Seed_Audio_1_5_Generate": SeedAudio15Generate,
     "Seed_Audio_1_5_Voice_Over": SeedAudio15VoiceOver,
@@ -18025,6 +18225,14 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "ComfyUI_RMBG3_Background_Removal": "ComfyUI RMBG 3.0 抠图 / 透明背景",
+    "ComfyUI_FlashVSR_Plus_2K": "ComfyUI FlashVSR+ 视频放大 2K",
+    "ComfyUI_Kandinsky_ImageSR_2": "ComfyUI Kandinsky ImageSR 2 图片放大",
+    "Vivix_W1_2_Video": "Vivix W1.2 海外 · 文生 / 首尾帧 / 多模态",
+    "PixVerse_V6_Max_Video": "PixVerse V6 Max · 国内 / 海外 · 文生 / 单图",
+    "Flux_3_1_Image": "FLUX 3.1 Image 图像生成 / 编辑",
+    "Recraft_V2": "Recraft V2 文生图",
+    "MAI_Transcribe_2_5": "MAI Transcribe 2.5 语音转写",
     "Hunyuan3D_v3_6": "混元 3D v3.6 文生 / 多视图",
     "Seed_Audio_1_5_Generate": "Seed Audio 1.5 音频生成",
     "Seed_Audio_1_5_Voice_Over": "Seed Audio 1.5 视频配音（输出音频）",

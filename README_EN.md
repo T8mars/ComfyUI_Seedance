@@ -4,6 +4,13 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.17 - 2026-12-06
+
+- The Seedance LLM selector adds Qwen4 35B A3B and MiniMax M4 and retains Muse Spark Open.
+- RMBG 3.0 removes backgrounds and provides [a transparent PNG workflow](examples/comfyui-rmbg3-background-removal.json). FlashVSR+ upscales video to 2K, and Kandinsky ImageSR 2 upscales images to 2K or 4K.
+- Vivix W1.2 groups four global tiers with text, first/last frame and multimodal references. PixVerse V6 Max groups domestic/global text-to-video and single-image input.
+- New standalone nodes: [FLUX 3.1 generation](examples/flux-3.1-image.json) and [editing](examples/flux-3.1-image-edit.json), [Recraft V2](examples/recraft-v2.json), and [MAI Transcribe 2.5](examples/mai-transcribe-2.5.json) with language, timestamps and speaker options. Existing Whisper workflows are unchanged.
+
 ## v0.28.16 - 2026-12-03
 
 ### Midjourney Niji 8
