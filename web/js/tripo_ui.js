@@ -2,7 +2,7 @@ import { app } from "../../../scripts/app.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
 const FAMILIES = { Tripo_Generate: "generate", Tripo_Texture: "texture", Tripo_Retopology: "retopology",
-    Tripo_Mesh: "mesh", Tripo_Convert: "convert", Tripo_Splat: "splat" };
+    Tripo_Mesh: "mesh", Tripo_Convert: "convert", Tripo_Splat: "splat", Tripo_H35: "h35" };
 const INSTALLED = Symbol("seedanceTripoUI");
 
 function refresh(node, family) {
@@ -12,7 +12,32 @@ function refresh(node, family) {
     const show = (names, visible) => names.forEach((name) => setSeedanceWidgetVisible(widget(name), visible));
     const model = String(value("model") ?? "");
     let images = 0, minimum = 1, style = false;
-    if (family === "generate") {
+    if (family === "h35") {
+        const inputLinked = (name) => node.inputs?.some((i) => i.name === name && i.link != null);
+        const known = !inputLinked("model");
+        const text = known && model.includes("text-to-3d"), multi = known && model.includes("multiview");
+        const parts = !inputLinked("generate_parts") && value("generate_parts") === "true";
+        const textured = !parts && (inputLinked("pbr") || inputLinked("texture") ||
+            value("texture") !== "false" || value("pbr") !== "false");
+        const visible = (names, shown) => {
+            for (const name of names) {
+                show([name], shown || inputLinked(name));
+                for (const input of (node.inputs ?? []).filter((i) => i.name === name)) {
+                    setSeedanceInputVisible(node, input, shown);
+                }
+            }
+        };
+        visible(["prompt", "negative_prompt", "image_seed"], text || !known);
+        visible(["texture", "pbr"], !parts);
+        visible(["texture_quality", "delight", "auto_size"], textured);
+        visible(["texture_alignment", "enable_image_autofix"], !text);
+        visible(["orientation"], !text && textured);
+        images = text ? 0 : multi || !known ? 4 : 1;
+        minimum = images;
+        const face = widget("face_limit");
+        if (face?.options) face.options.max =
+            inputLinked("geometry_quality") || value("geometry_quality") === "detailed" ? 5_000_000 : 2_000_000;
+    } else if (family === "generate") {
         const text = model.includes("text-to-3d"), multi = model.includes("multiview");
         const h3 = model.startsWith("tripo-h-v3.0") || model.startsWith("tripo-h-v3.1");
         const p1 = model.startsWith("tripo-p-p1"), p2 = model.startsWith("tripo-p-p2");
@@ -71,7 +96,7 @@ function refresh(node, family) {
     for (const input of node.inputs ?? []) {
         if (/^image[1-4]$/.test(input.name)) {
             const index = Number(input.name.slice(5));
-            input.label = family === "generate" && images === 4 ? `${input.name} (${["front", "left", "back", "right"][index-1]})` : input.name;
+            input.label = (family === "generate" || family === "h35") && images === 4 ? `${input.name} (${["front", "left", "back", "right"][index-1]})` : input.name;
             setSeedanceInputVisible(node, input, index <= Math.min(images, minimum));
         }
         if (input.name === "style_image") setSeedanceInputVisible(node, input, style);
@@ -86,7 +111,7 @@ function install(node, family) {
         if (node.seedanceTripoFrame != null) cancelAnimationFrame(node.seedanceTripoFrame);
         node.seedanceTripoFrame = requestAnimationFrame(() => { node.seedanceTripoFrame = null; refresh(node, family); });
     };
-    for (const field of ["model", "texture_prompt_mode", "input_mode", "seg_type", "quad", "texture", "pbr", "geometry_quality", "format", "flatten_bottom", "ref_image_url"]) {
+    for (const field of ["model", "texture_prompt_mode", "input_mode", "seg_type", "quad", "texture", "pbr", "geometry_quality", "format", "flatten_bottom", "ref_image_url", "generate_parts"]) {
         const widget = node.widgets?.find((item) => item.name === field);
         if (!widget) continue;
         const callback = widget.callback;

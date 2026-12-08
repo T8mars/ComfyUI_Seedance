@@ -24,6 +24,11 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.20（2026-12-09）
+
+- 独立 Tripo H3.5 节点，支持[文生](examples/tripo-h-v3.5-text-to-3d.json)、[单图](examples/tripo-h-v3.5-image-to-3d.json)、[多视图](examples/tripo-h-v3.5-multiview-to-3d.json)并可预览和保存 GLB。多视图四个端口固定可见，需按正、左、后、右连续连接 2–4 张图。
+- 支持快速贴图、去光照与分部件白模选项，面数限制随几何质量变化。原有 Tripo 15 合 1 节点及工作流保持不变。
+
 ## v0.28.19（2026-12-09）
 
 - 新增独立 HappyWan 节点和并发提交节点，支持 Standard / Prime、国内 / 海外、文生 / 首尾帧 / 参考生，共 12 个模型。

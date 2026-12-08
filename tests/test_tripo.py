@@ -399,7 +399,8 @@ class TripoArtifactTests(unittest.TestCase):
                     artifacts.validate_file(str(path), format_)
 
     def test_29_workflows_cover_all_models_and_have_no_keys(self):
-        paths = [path for path in (ROOT / "examples").glob("*.json") if path.name.startswith(("tripo-", "Tripo"))]
+        paths = [path for path in (ROOT / "examples").glob("*.json")
+                 if path.name.startswith(("tripo-", "Tripo")) and not path.name.startswith("tripo-h-v3.5-")]
         self.assertEqual(len(paths), 29)
         models = set()
         for path in paths:

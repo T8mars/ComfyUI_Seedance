@@ -4,6 +4,11 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.20 - 2026-12-09
+
+- A standalone Tripo H3.5 node for [text](examples/tripo-h-v3.5-text-to-3d.json), [single-image](examples/tripo-h-v3.5-image-to-3d.json) and [multiview](examples/tripo-h-v3.5-multiview-to-3d.json) generation, with GLB preview and saving. Multiview exposes all four ports and accepts 2–4 consecutive views in front, left, back, right order.
+- Includes fast textures, delighting and separated white-model parts. Face limits follow geometry quality. Existing Tripo workflows and the 15-model node are unchanged.
+
 ## v0.28.19 - 2026-12-09
 
 - A standalone HappyWan node and a concurrent submit node expose all 12 Standard and Prime models: domestic/global text, first/last-frame, and reference video.

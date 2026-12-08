@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, happywan
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, happywan, tripo35
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -11663,13 +11663,15 @@ class Tripo3DBase:
     FUNCTION = "execute"
     OUTPUT_NODE = True
     FAMILY = "generate"
+    CONTRACT = tripo
     RETURN_TYPES = ("FILE_3D",) + ("STRING",) * 7
     RETURN_NAMES = ("model_3d", "model_url", "local_path", "task_id", "tripo_task_id", "files_json", "part_names_json", "response")
 
     @classmethod
     def INPUT_TYPES(cls):
-        required = {"model": (tripo.MODELS[cls.FAMILY], {"default": tripo.MODELS[cls.FAMILY][0]})}
-        required.update({field: tripo.FIELDS[field] for field in tripo.FAMILY_FIELDS[cls.FAMILY]})
+        spec = cls.CONTRACT
+        required = {"model": (spec.MODELS[cls.FAMILY], {"default": spec.MODELS[cls.FAMILY][0]})}
+        required.update({field: spec.FIELDS[field] for field in spec.FAMILY_FIELDS[cls.FAMILY]})
         optional = {f"image{i}": ("IMAGE", {"tooltip": f"{view} view | 多视图/贴图顺序：正、左、后、右；每路一张图"})
                     for i, view in enumerate(tripo.VIEWS, 1)}
         if cls.FAMILY == "texture":
@@ -11680,7 +11682,7 @@ class Tripo3DBase:
     @classmethod
     def VALIDATE_INPUTS(cls, strict=False, **kwargs):
         try:
-            tripo.validate(cls.FAMILY, kwargs, strict=strict)
+            cls.CONTRACT.validate(cls.FAMILY, kwargs, strict=strict)
         except SeedanceAPIError as exc:
             return str(exc)
         return True
@@ -11697,8 +11699,8 @@ class Tripo3DBase:
             return {"ui": {"text": [response]}, "result": (placeholder, "", "", "", "", "[]", "[]", response)}
 
     def _execute_inner(self, **kwargs):
-        tripo.validate(self.FAMILY, kwargs, strict=True)
-        roles = tripo.image_roles(self.FAMILY, kwargs)
+        self.CONTRACT.validate(self.FAMILY, kwargs, strict=True)
+        roles = self.CONTRACT.image_roles(self.FAMILY, kwargs)
         encoded = []
         for local in roles:
             if kwargs.get(local) is None:
@@ -11714,7 +11716,7 @@ class Tripo3DBase:
         for index, (local, data) in enumerate(encoded, 1):
             uploaded[local] = upload_media(data, f"tripo_{local}.png", "image/png", config, logger_prefix="Tripo")
             progress(index / len(encoded) * 15)
-        payload = tripo.payload(self.FAMILY, kwargs, uploaded)
+        payload = self.CONTRACT.payload(self.FAMILY, kwargs, uploaded)
         task = submit_3d_task(payload, config, logger_prefix="Tripo")
         progress(20)
         final = poll_3d_task(task, config, logger_prefix="Tripo", on_progress=lambda value: progress(20 + value * .7))
@@ -11727,6 +11729,10 @@ class Tripo3DBase:
 
 class TripoGenerate(Tripo3DBase):
     FAMILY = "generate"
+
+
+class TripoH35Generate(Tripo3DBase):
+    CONTRACT = tripo35
 
 
 class TripoTexture(Tripo3DBase):
@@ -18112,6 +18118,7 @@ NODE_CLASS_MAPPINGS = {
     "Ideogram_V4_6_Edit": Ideogram46Edit,
     "Seedream_5_5_Layer_Decomposition": Seedream55LayerDecomposition,
     "Tripo_Generate": TripoGenerate,
+    "Tripo_H35": TripoH35Generate,
     "Tripo_Texture": TripoTexture,
     "Tripo_Retopology": TripoRetopology,
     "Tripo_Mesh": TripoMesh,
@@ -18327,6 +18334,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Ideogram_V4_6_Edit": "Ideogram 4.6 图像编辑",
     "Seedream_5_5_Layer_Decomposition": "Seedream / Dola 5.5 图像分层",
     "Tripo_Generate": "Tripo 文本 / 单图 / 多视图生成 (15合1)",
+    "Tripo_H35": "Tripo H3.5 文本 / 单图 / 多视图生成",
     "Tripo_Texture": "Tripo 重新贴图 (v3.0 / v2.5)",
     "Tripo_Retopology": "Tripo 重拓扑 (v2 / v1)",
     "Tripo_Mesh": "Tripo 网格分割 / 智能分割 / 补全",
