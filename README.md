@@ -24,6 +24,12 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## v0.28.19（2026-12-09）
+
+- 新增独立 HappyWan 节点和并发提交节点，支持 Standard / Prime、国内 / 海外、文生 / 首尾帧 / 参考生，共 12 个模型。
+- 参考模式最多 50 图、10 视频、10 音频。编辑跟随源视频时长与比例；延长仅 Prime，并只返回新增片段。Prime 可选自动时长。
+- 示例包含 [国内文生](examples/happywan-standard-t2v.json)、[海外首尾帧](examples/happywan-global-prime-i2v.json)、[混合参考](examples/happywan-prime-r2v.json)、[编辑](examples/happywan-global-standard-r2v-edit.json)和[延长](examples/happywan-global-prime-r2v-extend.json)。
+
 ## v0.28.18（2026-12-07）
 
 - [RelayVSR ×2](examples/comfyui-relayvsr-x2.json)：接入一条 MP4/MOV，输出宽高各两倍的 HEVC 10 位 MP4；`detail` 调节细节，不改变尺寸。示例保留视频编码；浏览器不支持预览时，可用本地播放器打开输出。

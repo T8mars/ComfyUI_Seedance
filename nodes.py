@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, happywan
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10271,6 +10271,39 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
         return self._make_success_result(video, url, task, final)
 
 
+class HappyWanVideo(_LegacyReferenceVideo):
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": (happywan.MODELS, {"default": happywan.MODELS[0]}),
+            "prompt": ("STRING", {"default": "", "multiline": True,
+                                  "tooltip": "Required in every mode, maximum 20000 characters | 所有模式必填，最多 20000 字符"}),
+            "seconds": ("INT", {"default": 5, "min": 2, "max": 45}),
+            "duration_mode": (happywan.DURATIONS, {"default": "fixed", "tooltip":
+                "Prime supports auto duration. Edit always follows the source video. | Prime 支持自动时长；编辑始终跟随源视频。"}),
+            "resolution": (happywan.RESOLUTIONS, {"default": "720p"}),
+            "ratio": (happywan.RATIOS, {"default": "adaptive", "tooltip":
+                "Edit/extend always use adaptive. | 编辑和延长始终使用 adaptive。"}),
+            "generate_audio": ("BOOLEAN", {"default": True}),
+            "reference_task_type": (happywan.TASKS, {"default": "reference", "tooltip":
+                "R2V only. Edit modifies the first source video; Prime extend returns only the new segment. | 仅参考生视频：编辑使用第一段视频，Prime 延长只返回新增片段。"}),
+        }, "optional": {
+            **{f"{family}{i}": (family.upper(),) for family, cap in happywan.CAPS.items() for i in range(1, cap + 1)},
+            "api_config": ("SEEDANCE_CONFIG",),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            happywan.request(kwargs, strict=strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(happywan.prepare)
+
+
 class Magi2Video(_LegacyReferenceVideo):
     @classmethod
     def INPUT_TYPES(cls):
@@ -18030,6 +18063,7 @@ class MAITranscribe25:
 
 
 NODE_CLASS_MAPPINGS = {
+    "HappyWan_Video": HappyWanVideo,
     "ComfyUI_RelayVSR_X2": RelayVSRX2,
     "ComfyUI_BEN3_Background_Removal": BEN3BackgroundRemoval,
     "ComfyUI_RMBG3_Background_Removal": RMBG3BackgroundRemoval,
@@ -18244,6 +18278,7 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "HappyWan_Video": "HappyWan · Standard / Prime · 文生 / 首尾帧 / 参考视频",
     "ComfyUI_RelayVSR_X2": "ComfyUI RelayVSR ×2 视频超分",
     "ComfyUI_BEN3_Background_Removal": "ComfyUI BEN3 抠图 / 透明背景",
     "ComfyUI_RMBG3_Background_Removal": "ComfyUI RMBG 3.0 抠图 / 透明背景",

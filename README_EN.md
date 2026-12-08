@@ -4,6 +4,12 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## v0.28.19 - 2026-12-09
+
+- A standalone HappyWan node and a concurrent submit node expose all 12 Standard and Prime models: domestic/global text, first/last-frame, and reference video.
+- Reference mode supports up to 50 images, 10 videos and 10 audio clips. Edit follows the source duration and aspect ratio; Prime extend returns only the new segment. Prime also offers automatic duration.
+- Examples: [text](examples/happywan-standard-t2v.json), [first/last frames](examples/happywan-global-prime-i2v.json), [mixed references](examples/happywan-prime-r2v.json), [edit](examples/happywan-global-standard-r2v-edit.json) and [extend](examples/happywan-global-prime-r2v-extend.json).
+
 ## v0.28.18 - 2026-12-07
 
 - [RelayVSR ×2](examples/comfyui-relayvsr-x2.json) doubles both dimensions of one MP4/MOV. It returns 10-bit HEVC MP4; `detail` changes detail strength. The workflow preserves the codec. If the browser cannot preview HEVC, play the saved file locally.

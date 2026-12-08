@@ -72,6 +72,7 @@ PURE_IMAGE_NODE_KEYS = (
 )
 
 PURE_VIDEO_NODE_KEYS = (
+    "HappyWan_Video",
     "ComfyUI_RelayVSR_X2",
     "ComfyUI_FlashVSR_Plus_2K",
     "Vivix_W1_2_Video",
