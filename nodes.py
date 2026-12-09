@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, happywan, tripo35
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10382,6 +10382,28 @@ class MinimaxH3CharSwapToken(_H3Fixed768):
     KIND = "charswap"
 
 
+class MinimaxH3CharSwapFastToken(_LegacyReferenceVideo):
+    """One subject image and one source MP4; no prompt or reference audio."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image1": ("IMAGE", {"tooltip": "One person, one image, up to 10 MiB | 单人参考图一张，不超过 10 MiB"}),
+            "video1": ("VIDEO", {"tooltip": "One person in an MP4 up to 50 MiB | 单人源视频，MP4 不超过 50 MiB"}),
+            "seconds": (dec09_models.SECONDS, {"default": "5", "tooltip": "5–15 s, no longer than the source clip | 5–15 秒，不超过源视频时长"}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG", {}), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec09_models.fast_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(dec09_models.fast_prepare)
+
+
 class MinimaxH3DigitalHumanToken(_H3Fixed768):
     KIND = "digital"
 
@@ -13117,6 +13139,85 @@ class ZhenzhenImageNB3(SeedanceImageNodeBase):
         progress(100)
         response = json.dumps(final, ensure_ascii=False, indent=2)
         return {"ui": {"text": [url, response]}, "result": (image, url, task, response)}
+
+
+class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
+    """Decompose a single source into bottom-to-top lossless PNG layers."""
+
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("IMAGE", "MASK", "STRING", "INT", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("images", "masks", "image_urls", "image_count", "task_id", "response", "local_paths", "layers_json")
+    OUTPUT_IS_LIST = (True, True, False, False, False, False, False, False)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE", {"tooltip": "One source image | 单张待拆分图片"}),
+            "num_layers": ("INT", {"default": 4, "min": 3, "max": 6,
+                                    "tooltip": "Counts the background; used when descriptions are blank | 包含背景；无逐层描述时使用"}),
+            "layer_descriptions": ("STRING", {"default": "", "multiline": True,
+                "tooltip": "Optional 3–6 lines, bottom to top, background first; max 500 chars per line | 可选 3–6 行，自下而上，第一行是背景，每行最多 500 字"}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "Optional overall instructions | 可选整体拆分要求"}),
+            "resolution": (dec09_models.RESOLUTIONS, {"default": "2K"}),
+            "aspect_ratio": (dec09_models.RATIOS, {"default": "auto"}),
+            "seed": ("INT", {"default": -1, "min": -1, "max": 2**53 - 1, "tooltip": "-1 omits the API seed | -1 不传 API 种子"}),
+            "filename_prefix": ("STRING", {"default": "seedance/nb3_layers"}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG", {}), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec09_models.layers_request(kwargs)
+            if strict and kwargs.get("image") is None:
+                raise SeedanceAPIError("NB 3 decomposition requires one source image")
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    @property
+    def _log_prefix(self):
+        return dec09_models.LAYERS
+
+    def _make_error_result(self, message):
+        image = make_error_image(message)
+        response = json.dumps({"error": message}, ensure_ascii=False)
+        return {"ui": {"text": [response]}, "result": (
+            [image], [image.new_zeros(image.shape[:3])], "[]", 0, "", response, "[]", "[]")}
+
+    def _execute_inner(self, image, filename_prefix="seedance/nb3_layers", **kwargs):
+        body = dec09_models.layers_request(kwargs)
+        image_artifacts.output_target(filename_prefix)
+        config = get_config(kwargs.get("api_config"))
+        data = nov21_models.image_bytes(image, "image")
+        pbar = _make_progress_bar(100)
+
+        def progress(value):
+            if pbar is not None:
+                pbar.update_absolute(int(value), 100)
+
+        url = upload_media(data, "nb3_source.png", "image/png", config, logger_prefix=self._log_prefix)
+        body["images"] = [dec09_models.image_url(url, https=True)]
+        task = submit_image_task(body, config, logger_prefix=self._log_prefix)
+        progress(20)
+        final = poll_image_task(task, config, logger_prefix=self._log_prefix,
+                                on_progress=lambda value: progress(20 + value * .65))
+        urls, layers = dec09_models.layer_results(final)
+        pictures, masks, paths, entries = [], [], [], []
+        for index, url in enumerate(urls):
+            tensor, mask, path, entry = seedream55.download_original(
+                url, f"{filename_prefix}_{index:02d}", require_png=True, logger_prefix=self._log_prefix)
+            if pictures and tensor.shape[1:3] != pictures[0].shape[1:3]:
+                raise SeedanceAPIError("NB 3 returned layers of different dimensions")
+            pictures.append(tensor)
+            masks.append(mask)
+            paths.append(path)
+            entries.append(entry)
+            progress(85 + 15 * (index + 1) / len(urls))
+        return {"ui": {"images": entries}, "result": (
+            pictures, masks, json.dumps(urls), len(urls), task, json.dumps(final, ensure_ascii=False),
+            json.dumps(paths, ensure_ascii=False), json.dumps(layers, ensure_ascii=False))}
 
 
 class ZhenzhenImageNB(SeedanceImageNodeBase):
@@ -18180,6 +18281,7 @@ NODE_CLASS_MAPPINGS = {
     "Minimax_H3_ComfyUI_Max_10020_Token": MinimaxH3WFToken,
     "Minimax_H3_ComfyUI_Max_10021_Token": MinimaxH3JYToken,
     "Minimax_H3_ComfyUI_CharSwap_Token": MinimaxH3CharSwapToken,
+    "Minimax_H3_ComfyUI_CharSwap_Fast_Token": MinimaxH3CharSwapFastToken,
     "Minimax_H3_ComfyUI_Digital_Human_Token": MinimaxH3DigitalHumanToken,
     "HeyGen_Avatar_6": HeyGenAvatar6,
     "Miora_3D": Miora3D,
@@ -18254,6 +18356,7 @@ NODE_CLASS_MAPPINGS = {
     "Zhenzhen_Image_NB": ZhenzhenImageNB,
     "Zhenzhen_Image_NB_2_1": ZhenzhenImageNB21,
     "Zhenzhen_Image_NB_3": ZhenzhenImageNB3,
+    "Zhenzhen_Image_NB_3_Layer_Decomposition": ZhenzhenImageNB3LayerDecomposition,
     "Zhenzhen_Image_NB_Lowprice": ZhenzhenImageNBLowprice,
     "MAI_Image_2_6": MAIImage26,
     "Moss_Image": MossImage,
@@ -18397,6 +18500,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Minimax_H3_ComfyUI_Max_10020_Token": "MiniMax H3 WF · 固定 768p",
     "Minimax_H3_ComfyUI_Max_10021_Token": "MiniMax H3 JY · 固定 768p",
     "Minimax_H3_ComfyUI_CharSwap_Token": "MiniMax H3 人物替换 · 固定 768p",
+    "Minimax_H3_ComfyUI_CharSwap_Fast_Token": "MiniMax H3 人物替换 · 极速版 (Token)",
     "Minimax_H3_ComfyUI_Digital_Human_Token": "MiniMax H3 数字人 · 固定 768p",
     "HeyGen_Avatar_6": "HeyGen Avatar 6 / Turbo 数字人口播",
     "Miora_3D": "Miora 3D 文生 / 多视图生成",
@@ -18471,6 +18575,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Zhenzhen_Image_NB": "Zhenzhen Image Nano Banana 生成/编辑",
     "Zhenzhen_Image_NB_2_1": "Zhenzhen Image Nano Banana 2.1 生成/编辑",
     "Zhenzhen_Image_NB_3": "Zhenzhen Image Nano Banana 3 生成/编辑",
+    "Zhenzhen_Image_NB_3_Layer_Decomposition": "Zhenzhen Image Nano Banana 3 图层拆分",
     "Zhenzhen_Image_NB_Lowprice": "Zhenzhen Image NB Pro / 2.1 Lowprice 生成/编辑",
     "MAI_Image_2_6": "MAI Image 2.6 / Flash 生成/编辑",
     "Moss_Image": "Moss Image 图像生成/编辑",

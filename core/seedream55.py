@@ -141,14 +141,16 @@ def layer_metadata(final, urls):
     return layers
 
 
-def download_original(url, prefix="seedance/seedream55"):
+def download_original(url, prefix="seedance/seedream55", *, require_png=False, logger_prefix="Seedream 5.5"):
     root, target = output_target(prefix)
 
     def decode(data):
         with Image.open(io.BytesIO(data)) as source:
             extension = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}.get(source.format)
+            if require_png and extension != "png":
+                raise SeedanceAPIError("Layer decomposition requires original PNG images")
             if extension is None or getattr(source, "n_frames", 1) != 1:
-                raise SeedanceAPIError("Seedream 5.5 returned an unsupported static image format")
+                raise SeedanceAPIError(f"{logger_prefix} returned an unsupported static image format")
             if source.width * source.height > 64 * 1024 * 1024:
                 raise SeedanceAPIError("Image exceeds the local decoded-pixel safety limit")
             has_alpha = "A" in source.getbands() or "transparency" in source.info
@@ -157,7 +159,7 @@ def download_original(url, prefix="seedance/seedream55"):
         mask = 1 - image[..., 3] if has_alpha else image.new_zeros(image.shape[:3])
         return data, image, mask, extension
 
-    data, image, mask, extension = _download_and_decode_image(url, decode, 60, 3, "Seedream 5.5", "Original image")
+    data, image, mask, extension = _download_and_decode_image(url, decode, 60, 3, logger_prefix, "Original image")
     target.parent.mkdir(parents=True, exist_ok=True)
     destination = target.with_name(f"{target.name}_{uuid.uuid4().hex}.{extension}")
     partial = destination.with_suffix(destination.suffix + ".part")

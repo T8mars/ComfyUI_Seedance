@@ -8,6 +8,16 @@ ComfyUI nodes for video, image, audio, speech, music, and 3D generation through 
 
 The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [reference editing](examples/zhenzhen-image-nb-3图像编辑.json). Connect up to 14 references in socket order; each connection reveals the next socket. The API returns one image at 1K, 2K or 4K. The node also has a concurrent submit variant. The ComfyUI seed only controls local caching and is not sent to the API.
 
+### H3 fast character replacement and Nano Banana 3 layers
+
+- [MiniMax H3 fast character replacement](examples/minimax-h3-comfyui-charswap-fast-token.json) takes one single-person reference image and one single-person MP4; select 5–15 seconds within the source duration. No prompt is needed. Concurrent video submit is supported.
+- [Nano Banana 3 layer decomposition](examples/zhenzhen-image-nb-3-layer-decomposition.json) splits one image into 3–6 aligned PNG layers, with optional per-layer descriptions. The node saves the original files and outputs ordered images and masks, background first and transparent foregrounds above it.
+
+## v0.28.23 - 2026-12-09
+
+- Added [MiniMax H3 fast character replacement](examples/minimax-h3-comfyui-charswap-fast-token.json) for one single-person image and one single-person MP4. No prompt is needed, and concurrent video submission is supported.
+- Added [Nano Banana 3 layer decomposition](examples/zhenzhen-image-nb-3-layer-decomposition.json) for 3–6 ordered PNG layers with preserved transparency. The original Nano Banana 3 generation/editing node is unchanged.
+
 ## v0.28.22 - 2026-12-09
 
 - Imagine and Edits now let you select Niji 7 and Niji 6 directly from the model-version menu, alongside v8.2, v7 and Niji 8, on both the regular and concurrent image nodes. Saved legacy version and toggle values, Describe, follow-up tasks, and video requests remain compatible.

@@ -82,6 +82,7 @@ PURE_VIDEO_NODE_KEYS = (
     "Minimax_H3_ComfyUI_Max_10020_Token",
     "Minimax_H3_ComfyUI_Max_10021_Token",
     "Minimax_H3_ComfyUI_CharSwap_Token",
+    "Minimax_H3_ComfyUI_CharSwap_Fast_Token",
     "Minimax_H3_ComfyUI_Digital_Human_Token",
     "HeyGen_Avatar_6",
     "Minimax_H3_ComfyUI_CharSwap",

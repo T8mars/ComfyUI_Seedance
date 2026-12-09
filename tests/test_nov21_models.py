@@ -199,7 +199,7 @@ class MioraAndExamplesTests(unittest.TestCase):
                     "zhenzhen-gm-4-hydrogen-", "zhenzhen-gm-4-carbon-", "zhenzhen-gm-4-neon-", "zhenzhen-hy-4-")
         paths = [p for p in (ROOT / "examples").glob("*.json")
                  if p.name.startswith(prefixes) or p.name.startswith("minimax-h3-comfyui-") and "-token" in p.name
-                 and not p.name.endswith("-3refs.json")]
+                 and not p.name.endswith(("-3refs.json", "-fast-token.json"))]
         self.assertEqual(len(paths), 21)
         for path in paths:
             raw = path.read_text(encoding="utf-8")

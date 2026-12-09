@@ -28,6 +28,16 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 独立节点 `Zhenzhen Image Nano Banana 3 生成/编辑` 支持 [文生图](examples/zhenzhen-image-nb-3文生图.json)和[参考图编辑](examples/zhenzhen-image-nb-3图像编辑.json)。不接图为文生图；编辑可按端口顺序接入最多 14 张，连接后会显示下一个参考图端口。分辨率为 1K、2K 或 4K，每次输出一张。节点也有并发提交版本；ComfyUI 的种子仅控制本地缓存，不发送到 API。
 
+### H3 极速换角与 Nano Banana 3 图层拆分
+
+- [MiniMax H3 极速换角](examples/minimax-h3-comfyui-charswap-fast-token.json)：一张单人参考图和一段单人 MP4，时长选 5–15 秒且不超过原视频；不需要提示词。也支持视频并发提交。
+- [Nano Banana 3 图层拆分](examples/zhenzhen-image-nb-3-layer-decomposition.json)：一张源图拆为 3–6 张同尺寸 PNG，支持逐层描述。背景在第一层，前景保留透明通道。节点同时保存原始文件并输出按顺序排列的图层和遮罩。
+
+## v0.28.23（2026-12-09）
+
+- 新增 [MiniMax H3 极速换角](examples/minimax-h3-comfyui-charswap-fast-token.json)：一张单人参考图和一段单人 MP4 即可换角，无需提示词，支持视频并发提交。
+- 新增 [Nano Banana 3 图层拆分](examples/zhenzhen-image-nb-3-layer-decomposition.json)：一张源图拆为 3–6 个 PNG 图层，保留透明通道及自下而上的图层顺序。原 Nano Banana 3 生成和编辑节点不变。
+
 ## v0.28.22（2026-12-09）
 
 - Midjourney 普通节点与图片并发提交节点的 Imagine、Edits 新增 Niji 7 / Niji 6 直选，与 v8.2、v7、Niji 8 共用「模型版本」下拉。旧工作流版本和开关值保留；Describe、后续任务及图生视频保持原有请求方式。
