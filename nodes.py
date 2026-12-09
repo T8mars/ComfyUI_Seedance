@@ -13060,16 +13060,17 @@ class ZhenzhenImageNB21(SeedanceImageNodeBase):
                 "result": (image, image_url, task_id, response)}
 
 
-class ZhenzhenImageNB3(SeedanceImageNodeBase):
-    """Independent Nano Banana 3 generation and ordered reference editing."""
+class _ZhenzhenImageNB3Base(SeedanceImageNodeBase):
+    """Shared transport for documented Nano Banana 3 generation profiles."""
 
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
     RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING")
     RETURN_NAMES = ("image", "image_url", "task_id", "response")
-    MODEL = "zhenzhen-image-nb-3"
     MAX_REFERENCES = 14
+    MAX_PROMPT_CHARS = 10_000
+    MAX_REFERENCE_BYTES = None
     RESOLUTIONS = ["1K", "2K", "4K"]
     RATIOS = ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3",
               "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"]
@@ -13079,8 +13080,8 @@ class ZhenzhenImageNB3(SeedanceImageNodeBase):
         return {
             "required": {
                 "prompt": ("STRING", {"default": "", "multiline": True,
-                                      "tooltip": "必填，1–10000 字符 | Required, 1–10000 characters"}),
-                "aspect_ratio": (cls.RATIOS, {"default": "1:1"}),
+                                      "tooltip": f"必填，1–{cls.MAX_PROMPT_CHARS} 字符 | Required, 1–{cls.MAX_PROMPT_CHARS} characters"}),
+                "aspect_ratio": (cls.RATIOS, {"default": cls.RATIOS[0]}),
                 "resolution": (cls.RESOLUTIONS, {"default": "1K"}),
             },
             "optional": {
@@ -13092,11 +13093,11 @@ class ZhenzhenImageNB3(SeedanceImageNodeBase):
 
     @classmethod
     def _request(cls, kwargs, strict):
-        prompt = nov21_models.text(kwargs, "prompt", 10000, required=strict).strip()
+        prompt = nov21_models.text(kwargs, "prompt", cls.MAX_PROMPT_CHARS, required=strict).strip()
         aspect_ratio = nov21_models.choice(kwargs, "aspect_ratio", cls.RATIOS)
         resolution = nov21_models.text(kwargs, "resolution", default="1K").upper()
         if resolution not in cls.RESOLUTIONS:
-            raise SeedanceAPIError("NB 3 resolution must be 1K, 2K or 4K")
+            raise SeedanceAPIError(f"{cls.MODEL} resolution must be one of: {', '.join(cls.RESOLUTIONS)}")
         return {"model": cls.MODEL, "prompt": prompt, "aspect_ratio": aspect_ratio,
                 "resolution": resolution}, h3_comfy.slots(kwargs, "image", cls.MAX_REFERENCES)
 
@@ -13114,7 +13115,8 @@ class ZhenzhenImageNB3(SeedanceImageNodeBase):
 
     def _execute_inner(self, **kwargs):
         body, refs = self._request(kwargs, True)
-        encoded = [(index, nov21_models.image_bytes(image, f"image{index}")) for index, image in refs]
+        encoded = [(index, nov21_models.image_bytes(image, f"image{index}", self.MAX_REFERENCE_BYTES))
+                   for index, image in refs]
         config = get_config(kwargs.get("api_config"))
         pbar = _make_progress_bar(100)
 
@@ -13139,6 +13141,18 @@ class ZhenzhenImageNB3(SeedanceImageNodeBase):
         progress(100)
         response = json.dumps(final, ensure_ascii=False, indent=2)
         return {"ui": {"text": [url, response]}, "result": (image, url, task, response)}
+
+
+class ZhenzhenImageNB3(_ZhenzhenImageNB3Base):
+    MODEL = "zhenzhen-image-nb-3"
+
+
+class ZhenzhenImageNB3Lowprice(_ZhenzhenImageNB3Base):
+    MODEL = "zhenzhen-image-nb-3-lowprice"
+    MAX_PROMPT_CHARS = 5_000
+    MAX_REFERENCE_BYTES = 10_000_000
+    RESOLUTIONS = ["1K", "2K", "4K", "8K"]
+    RATIOS = ["auto", *_ZhenzhenImageNB3Base.RATIOS]
 
 
 class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
@@ -18356,6 +18370,7 @@ NODE_CLASS_MAPPINGS = {
     "Zhenzhen_Image_NB": ZhenzhenImageNB,
     "Zhenzhen_Image_NB_2_1": ZhenzhenImageNB21,
     "Zhenzhen_Image_NB_3": ZhenzhenImageNB3,
+    "Zhenzhen_Image_NB_3_Lowprice": ZhenzhenImageNB3Lowprice,
     "Zhenzhen_Image_NB_3_Layer_Decomposition": ZhenzhenImageNB3LayerDecomposition,
     "Zhenzhen_Image_NB_Lowprice": ZhenzhenImageNBLowprice,
     "MAI_Image_2_6": MAIImage26,
@@ -18575,6 +18590,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Zhenzhen_Image_NB": "Zhenzhen Image Nano Banana 生成/编辑",
     "Zhenzhen_Image_NB_2_1": "Zhenzhen Image Nano Banana 2.1 生成/编辑",
     "Zhenzhen_Image_NB_3": "Zhenzhen Image Nano Banana 3 生成/编辑",
+    "Zhenzhen_Image_NB_3_Lowprice": "Zhenzhen Image Nano Banana 3 低价版 生成/编辑",
     "Zhenzhen_Image_NB_3_Layer_Decomposition": "Zhenzhen Image Nano Banana 3 图层拆分",
     "Zhenzhen_Image_NB_Lowprice": "Zhenzhen Image NB Pro / 2.1 Lowprice 生成/编辑",
     "MAI_Image_2_6": "MAI Image 2.6 / Flash 生成/编辑",

@@ -13,6 +13,14 @@ The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](exam
 - [MiniMax H3 fast character replacement](examples/minimax-h3-comfyui-charswap-fast-token.json) takes one single-person reference image and one single-person MP4; select 5–15 seconds within the source duration. No prompt is needed. Concurrent video submit is supported.
 - [Nano Banana 3 layer decomposition](examples/zhenzhen-image-nb-3-layer-decomposition.json) splits one image into 3–6 aligned PNG layers, with optional per-layer descriptions. The node saves the original files and outputs ordered images and masks, background first and transparent foregrounds above it.
 
+### Nano Banana 3 Lowprice
+
+The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowprice文生图.json) and [reference editing](examples/zhenzhen-image-nb-3-lowprice图像编辑.json), with 1K, 2K, 4K and 8K, automatic aspect ratio, and up to 14 ordered references (10 MB each when uploaded). The ComfyUI seed only controls caching and is not sent to the API. Standard Nano Banana 3 and layer decomposition are unchanged.
+
+## v0.28.24 - 2026-12-10
+
+- Added Nano Banana 3 Lowprice as a standalone and concurrent image node, with 1K, 2K, 4K and 8K, automatic aspect ratio, and up to 14 ordered reference images. Includes [text-to-image](examples/zhenzhen-image-nb-3-lowprice文生图.json) and [two-reference editing](examples/zhenzhen-image-nb-3-lowprice图像编辑.json) workflows. The existing NB3 and layer decomposition workflows remain compatible.
+
 ## v0.28.23 - 2026-12-09
 
 - Added [MiniMax H3 fast character replacement](examples/minimax-h3-comfyui-charswap-fast-token.json) for one single-person image and one single-person MP4. No prompt is needed, and concurrent video submission is supported.

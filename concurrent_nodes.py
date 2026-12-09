@@ -65,6 +65,7 @@ PURE_IMAGE_NODE_KEYS = (
     "Zhenzhen_Image_NB",
     "Zhenzhen_Image_NB_2_1",
     "Zhenzhen_Image_NB_3",
+    "Zhenzhen_Image_NB_3_Lowprice",
     "Zhenzhen_Image_NB_Lowprice",
     "MAI_Image_2_6",
     "MAI_Image_2_7",

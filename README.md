@@ -33,6 +33,14 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - [MiniMax H3 极速换角](examples/minimax-h3-comfyui-charswap-fast-token.json)：一张单人参考图和一段单人 MP4，时长选 5–15 秒且不超过原视频；不需要提示词。也支持视频并发提交。
 - [Nano Banana 3 图层拆分](examples/zhenzhen-image-nb-3-layer-decomposition.json)：一张源图拆为 3–6 张同尺寸 PNG，支持逐层描述。背景在第一层，前景保留透明通道。节点同时保存原始文件并输出按顺序排列的图层和遮罩。
 
+### Nano Banana 3 低价版
+
+独立节点支持 [文生图](examples/zhenzhen-image-nb-3-lowprice文生图.json) 与 [参考图编辑](examples/zhenzhen-image-nb-3-lowprice图像编辑.json)，可选 1K、2K、4K、8K 和自动画幅，最多按序连接 14 张参考图（每张上传不超过 10 MB）。ComfyUI 种子仅控制本地缓存，不发送到 API；普通 NB3 和 NB3 图层拆分不受影响。
+
+## v0.28.24（2026-12-10）
+
+- 新增 Nano Banana 3 低价版独立节点和图片并发提交节点，支持 1K、2K、4K、8K、自动画幅及最多 14 张有序参考图。新增[文生图](examples/zhenzhen-image-nb-3-lowprice文生图.json)和[双图编辑](examples/zhenzhen-image-nb-3-lowprice图像编辑.json)工作流。普通 NB3 与图层拆分保持兼容。
+
 ## v0.28.23（2026-12-09）
 
 - 新增 [MiniMax H3 极速换角](examples/minimax-h3-comfyui-charswap-fast-token.json)：一张单人参考图和一段单人 MP4 即可换角，无需提示词，支持视频并发提交。

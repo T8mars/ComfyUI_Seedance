@@ -1,11 +1,16 @@
-"""Generate credential-free Nano Banana 3 text and two-reference workflows."""
+"""Generate credential-free Nano Banana 3 text and two-reference workflows, both profiles."""
 from generate_latest_model_workflows import _config, _workflow
 from generate_qwen21_animate_workflows import _generator, _save, _source
 
 KEY = "Zhenzhen_Image_NB_3"
+LOWPRICE_KEY = "Zhenzhen_Image_NB_3_Lowprice"
 
 
-def nb3_workflow(edit=False):
+def nb3_workflow(edit=False, *, lowprice=False):
+    key = LOWPRICE_KEY if lowprice else KEY
+    model = "zhenzhen-image-nb-3-lowprice" if lowprice else "zhenzhen-image-nb-3"
+    prefix = "nb3_lowprice" if lowprice else "nb3"
+    label = "Nano Banana 3 低价版" if lowprice else "Nano Banana 3"
     count = 2 if edit else 0
     gen = count + 2
     config_edge = count + 1
@@ -30,16 +35,18 @@ def nb3_workflow(edit=False):
         if edit else "A red ceramic mug on a blue wooden table, one mug only, soft studio daylight, no writing."
     )
     nodes.append(_generator(
-        gen, KEY, "IMAGE", inputs, output_edge,
-        [prompt, "1:1" if edit else "3:2", "1K", False, 0, "fixed"], f"Nano Banana 3 {title}",
+        gen, key, "IMAGE", inputs, output_edge,
+        [prompt, "auto" if lowprice else "1:1" if edit else "3:2", "1K", False, 0, "fixed"], f"{label} {title}",
     ))
     save = _save(gen + 1, "IMAGE", output_edge, "保存生成图片")
-    save["widgets_values"] = [f"seedance/nb3_{'edit' if edit else 'text'}"]
+    save["widgets_values"] = [f"seedance/{prefix}_{'edit' if edit else 'text'}"]
     nodes.append(save)
     links.append([output_edge, gen, 0, gen + 1, 0, "IMAGE"])
-    _workflow(f"zhenzhen-image-nb-3{title}.json", nodes, links)
+    _workflow(f"{model}{title}.json", nodes, links)
 
 
 if __name__ == "__main__":
     nb3_workflow()
     nb3_workflow(True)
+    nb3_workflow(lowprice=True)
+    nb3_workflow(True, lowprice=True)
