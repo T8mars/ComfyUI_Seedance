@@ -37,6 +37,16 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 独立节点支持 [文生图](examples/zhenzhen-image-nb-3-lowprice文生图.json) 与 [参考图编辑](examples/zhenzhen-image-nb-3-lowprice图像编辑.json)，可选 1K、2K、4K、8K 和自动画幅，最多按序连接 14 张参考图（每张上传不超过 10 MB）。ComfyUI 种子仅控制本地缓存，不发送到 API；普通 NB3 和 NB3 图层拆分不受影响。
 
+### LTX 视频去字幕与水印、FLUX 3.1 Video
+
+- [LTX 去字幕与水印](examples/ltx-subtitle-watermark-remove.json)：输入一段自己有权处理的 5–20 秒 MP4/MOV，不用填写提示词或输出时长。
+- FLUX 3.1 Video：[文生](examples/flux-3.1-video-text.json)、[首帧](examples/flux-3.1-video-frame.json)、[混合参考](examples/flux-3.1-video-reference.json)。支持 5–20 秒、720p 至 4K，输出带音轨；混合参考最多 8 项媒体。自动模式下单图视为首帧，单图作参考时请选择 reference。
+
+## v0.28.25（2026-12-10）
+
+- 新增 [LTX 视频去字幕与水印](examples/ltx-subtitle-watermark-remove.json)独立节点和视频并发提交节点，输入一段有权处理的 5–20 秒视频，无需提示词。
+- 新增 FLUX 3.1 Video 独立节点和视频并发提交节点，支持[文生](examples/flux-3.1-video-text.json)、[首帧](examples/flux-3.1-video-frame.json)及[混合参考](examples/flux-3.1-video-reference.json)，总计最多 8 项参考素材，输出带音轨。
+
 ## v0.28.24（2026-12-10）
 
 - 新增 Nano Banana 3 低价版独立节点和图片并发提交节点，支持 1K、2K、4K、8K、自动画幅及最多 14 张有序参考图。新增[文生图](examples/zhenzhen-image-nb-3-lowprice文生图.json)和[双图编辑](examples/zhenzhen-image-nb-3-lowprice图像编辑.json)工作流。普通 NB3 与图层拆分保持兼容。

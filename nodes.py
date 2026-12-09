@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10245,13 +10245,18 @@ class MinimaxH3ComfyUIDigitalHuman(_H3ComfyVideo):
 class _LegacyReferenceVideo(SeedanceVideoNodeBase):
     """Submit documented legacy video tasks after preparing every local reference."""
 
+    REQUIRE_HTTPS_UPLOADS = False
+
     def _execute_inner(self, **kwargs):
         body, media = self.prepare(kwargs)
         config = get_config(kwargs.get("api_config"))
         pbar = _make_progress_bar(100)
         for index, (field, filename, mime, data) in enumerate(media, 1):
             location = body if field == "images" else body["metadata"]
-            location.setdefault(field, []).append(upload_media(data, filename, mime, config, logger_prefix=self._log_prefix))
+            url = upload_media(data, filename, mime, config, logger_prefix=self._log_prefix)
+            if self.REQUIRE_HTTPS_UPLOADS and not nov21_models.public_url(url, https=True):
+                raise SeedanceAPIError("FLUX 3.1 requires public HTTPS reference URLs")
+            location.setdefault(field, []).append(url)
             self._update_progress(pbar, 15 * index / len(media))
         task = submit_legacy_video_task(body, config, logger_prefix=self._log_prefix)
         self._update_progress(pbar, 20)
@@ -10261,6 +10266,61 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
         video = download_video(url, logger_prefix=self._log_prefix)
         self._update_progress(pbar, 100)
         return self._make_success_result(video, url, task, final)
+
+
+class LTXSubtitleWatermarkRemove(_LegacyReferenceVideo):
+    """Remove overlays from a source clip without submitting a prompt."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"video1": ("VIDEO", {"tooltip":
+            "MP4/MOV, 5–20 seconds; use video you have permission to edit. | MP4/MOV，5–20 秒；请使用有权处理的视频。"})},
+            "optional": {"api_config": ("SEEDANCE_CONFIG", {}), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            ltx_flux31.ltx_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(ltx_flux31.ltx_prepare)
+
+
+class Flux31Video(_LegacyReferenceVideo):
+    """Text, first frame or up to eight references combined."""
+
+    REQUIRE_HTTPS_UPLOADS = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "generation_type": (ltx_flux31.MODES, {"default": "auto", "tooltip":
+                "Auto uses one image as a first frame. Select reference to use one image as a reference. | 自动将单张图视为首帧；单图作参考时请选择 reference。"}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "Required, 1–10000 characters | 必填，1–10000 字符"}),
+            "seconds": ("INT", {"default": 5, "min": 5, "max": 20}),
+            "resolution": (ltx_flux31.RESOLUTIONS, {"default": "720p"}),
+            "ratio": (ltx_flux31.RATIOS, {"default": "api_default", "tooltip":
+                "Omit the API ratio by default; frame mode then follows its first image. | 默认不发送比例；首帧模式跟随首帧。"}),
+            "quality": (ltx_flux31.QUALITIES, {"default": "high"}),
+        }, "optional": {
+            **{f"{kind}{i}": (kind.upper(),) for kind in ("image", "video", "audio")
+               for i in range(1, ltx_flux31.MAX_REFERENCES + 1)},
+            "api_config": ("SEEDANCE_CONFIG", {}),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            ltx_flux31.flux_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(ltx_flux31.flux_prepare)
 
 
 class HappyWanVideo(_LegacyReferenceVideo):
@@ -18290,6 +18350,8 @@ NODE_CLASS_MAPPINGS = {
     "Seed_Audio_1_5_Separation": SeedAudio15Separation,
     "Anima_Base_T2I": AnimaBaseT2I,
     "Magi_2_Video": Magi2Video,
+    "LTX_Subtitle_Watermark_Remove": LTXSubtitleWatermarkRemove,
+    "Flux_3_1_Video": Flux31Video,
     "Kling_V4_Long_Image": Kling4LongImage,
     "Gemini_2_5_TTS": Gemini25TTS,
     "Minimax_H3_ComfyUI_Max_10020_Token": MinimaxH3WFToken,
@@ -18510,6 +18572,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Seed_Audio_1_5_Separation": "Seed Audio 1.5 音频分轨",
     "Anima_Base_T2I": "Anima Base 文生图",
     "Magi_2_Video": "MAGI-2 文生 / 首尾帧 / 参考生视频",
+    "LTX_Subtitle_Watermark_Remove": "LTX 视频去字幕与水印",
+    "Flux_3_1_Video": "FLUX 3.1 文生 / 首帧 / 参考生视频",
     "Kling_V4_Long_Image": "Kling 4.0 长图 · 商品详情 / 网页",
     "Gemini_2_5_TTS": "Gemini 2.5 TTS 语音合成",
     "Minimax_H3_ComfyUI_Max_10020_Token": "MiniMax H3 WF · 固定 768p",

@@ -17,6 +17,16 @@ The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](exam
 
 The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowprice文生图.json) and [reference editing](examples/zhenzhen-image-nb-3-lowprice图像编辑.json), with 1K, 2K, 4K and 8K, automatic aspect ratio, and up to 14 ordered references (10 MB each when uploaded). The ComfyUI seed only controls caching and is not sent to the API. Standard Nano Banana 3 and layer decomposition are unchanged.
 
+### LTX overlay cleanup and FLUX 3.1 Video
+
+- [LTX cleanup](examples/ltx-subtitle-watermark-remove.json) accepts one authorized 5–20 second MP4/MOV clip and does not need a prompt or requested output duration.
+- FLUX 3.1 Video: [text](examples/flux-3.1-video-text.json), [first frame](examples/flux-3.1-video-frame.json), and [mixed references](examples/flux-3.1-video-reference.json). It supports 5–20 seconds, 720p through 4K, and always generates audio. Mixed references support up to eight media inputs in total. Auto treats one image as the first frame; select reference when that image is only a reference.
+
+## v0.28.25 - 2026-12-10
+
+- Added standalone and concurrent [LTX overlay cleanup](examples/ltx-subtitle-watermark-remove.json) for one authorized 5–20 second video, without a prompt.
+- Added standalone and concurrent FLUX 3.1 Video with [text](examples/flux-3.1-video-text.json), [first-frame](examples/flux-3.1-video-frame.json), and [mixed-reference](examples/flux-3.1-video-reference.json) modes, up to eight references in total, and audio output.
+
 ## v0.28.24 - 2026-12-10
 
 - Added Nano Banana 3 Lowprice as a standalone and concurrent image node, with 1K, 2K, 4K and 8K, automatic aspect ratio, and up to 14 ordered reference images. Includes [text-to-image](examples/zhenzhen-image-nb-3-lowprice文生图.json) and [two-reference editing](examples/zhenzhen-image-nb-3-lowprice图像编辑.json) workflows. The existing NB3 and layer decomposition workflows remain compatible.
