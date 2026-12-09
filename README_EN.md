@@ -8,6 +8,10 @@ ComfyUI nodes for video, image, audio, speech, music, and 3D generation through 
 
 The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [reference editing](examples/zhenzhen-image-nb-3图像编辑.json). Connect up to 14 references in socket order; each connection reveals the next socket. The API returns one image at 1K, 2K or 4K. The node also has a concurrent submit variant. The ComfyUI seed only controls local caching and is not sent to the API.
 
+## v0.28.22 - 2026-12-09
+
+- Imagine and Edits now let you select Niji 7 and Niji 6 directly from the model-version menu, alongside v8.2, v7 and Niji 8, on both the regular and concurrent image nodes. Saved legacy version and toggle values, Describe, follow-up tasks, and video requests remain compatible.
+
 ## v0.28.21 - 2026-12-09
 
 - Added the standalone Nano Banana 3 node (`zhenzhen-image-nb-3`) with 1K / 2K / 4K, up to 14 ordered references, and concurrent submission. Includes [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [two-reference editing](examples/zhenzhen-image-nb-3图像编辑.json) workflows.
@@ -37,9 +41,11 @@ The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](exam
 
 ## v0.28.16 - 2026-12-03
 
-### Midjourney Niji 8
+### Midjourney model versions
 
-Enable `niji` and leave `version` at `unset` to request Niji 8 automatically. You can also select `niji 8` directly, pair the toggle with version `8`, or write `--niji 8` in the prompt. The ordinary Midjourney default remains `8.2`. To keep using Niji 7, enable the toggle and select `7` explicitly.
+In **Imagine** or **Edits**, use **Model version** to switch directly between v8.2, v8.1, v7, Niji 8, Niji 7, Niji 6, and other supported versions. This works on the ordinary node and the concurrent image submit node. Describe extracts text and does not accept an MJ version; neither does Blend. Follow-up actions such as upscale and variation work on the source task, and video uses a separate video type.
+
+Existing workflows keep their saved version and legacy Niji toggle. The toggle still selects Niji 8 when the version is unset. Picking an explicit version in the menu turns off the legacy toggle unless it is connected. Remove any old version flags from the prompt before using the menu to switch versions.
 
 - [Imagine](examples/midjourney-niji8-imagine.json) · [instruction editing (1–4 images)](examples/midjourney-niji8-edits.json) · [native HD](examples/midjourney-niji8-hd.json) · [24-image draft](examples/midjourney-niji8-draft.json)
 - Niji 8 omits the quality widget from requests and rejects character/depth references and early stop. Draft is Imagine-only and cannot be combined with HD. The draft example saves the grid; URL and path lists remain available.

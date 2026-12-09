@@ -28,6 +28,10 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 独立节点 `Zhenzhen Image Nano Banana 3 生成/编辑` 支持 [文生图](examples/zhenzhen-image-nb-3文生图.json)和[参考图编辑](examples/zhenzhen-image-nb-3图像编辑.json)。不接图为文生图；编辑可按端口顺序接入最多 14 张，连接后会显示下一个参考图端口。分辨率为 1K、2K 或 4K，每次输出一张。节点也有并发提交版本；ComfyUI 的种子仅控制本地缓存，不发送到 API。
 
+## v0.28.22（2026-12-09）
+
+- Midjourney 普通节点与图片并发提交节点的 Imagine、Edits 新增 Niji 7 / Niji 6 直选，与 v8.2、v7、Niji 8 共用「模型版本」下拉。旧工作流版本和开关值保留；Describe、后续任务及图生视频保持原有请求方式。
+
 ## v0.28.21（2026-12-09）
 
 - 新增独立 Nano Banana 3 节点 `zhenzhen-image-nb-3`，支持 1K / 2K / 4K、最多 14 张顺序参考图和并发提交。新增[文生图](examples/zhenzhen-image-nb-3文生图.json)与[双图编辑](examples/zhenzhen-image-nb-3图像编辑.json)工作流。
@@ -57,9 +61,11 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 ## v0.28.16（2026-12-03）
 
-### Midjourney Niji 8
+### Midjourney 模型版本
 
-开启 `niji` 并将 `version` 设为 `unset` 时，节点会自动请求 Niji 8，不必再选版本。也可直接选 `niji 8`、开启 `niji` 并选版本 `8`，或在提示词写 `--niji 8`。普通模式仍默认 `8.2`；要继续用 Niji 7，可开启开关并明确选 `7`。
+在 **Imagine（文生图 / 参考图生成）** 或 **Edits（图片编辑）** 中，用 **模型版本** 下拉直接切换 v8.2、v8.1、v7、Niji 8、Niji 7、Niji 6 等版本。普通节点和图片并发提交都支持。Describe 是图片反推提示词，没有 MJ 版本参数；Blend 不接收此参数，放大、变体等基于原任务，图生视频用独立的视频类型。
+
+旧工作流中的版本值和 Niji 开关原样保留：旧开关打开、版本为 unset 时仍默认 Niji 8。手动从下拉选择一个明确版本时，会关闭未连线的旧 Niji 开关，避免切回 v7 时误用 Niji 7。若旧提示词带有版本标记，建议移除标记后再使用下拉切换。
 
 - [文生图](examples/midjourney-niji8-imagine.json) · [指令编辑（1–4 张图）](examples/midjourney-niji8-edits.json) · [原生高清](examples/midjourney-niji8-hd.json) · [24 张草图](examples/midjourney-niji8-draft.json)
 - Niji 8 不发送质量控件，拒绝角色／深度参考参数和提前停止。草图仅用于 Imagine，不能同时开启 HD；草图工作流保存拼图，所有结果地址和本地路径见节点的 JSON 输出。

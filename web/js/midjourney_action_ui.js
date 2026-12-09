@@ -50,7 +50,6 @@ const FRIENDLY_COMBOS = {
     speed: { values: ["relax", "fast", "turbo"], fallback: "relax" },
     dimensions: { values: ["SQUARE", "PORTRAIT", "LANDSCAPE"], fallback: "SQUARE" },
     quality: { values: ["1", "0.25", "0.5", "2"], fallback: "1" },
-    version: { values: ["8.2", "8.1", "7", "6.1", "6", "5.2", "5.1", "5", "8", "niji 8", "unset"], fallback: "8.2" },
     direction: { values: ["right", "left", "up", "down"], fallback: "right" },
 };
 const IMAGE_FIELDS = [
@@ -173,9 +172,17 @@ function normalizeSizeWidget(node) {
     setComboValues(widget, SIZE_OPTIONS);
 }
 
-function normalizeFriendlyWidgets(node) {
+function normalizeFriendlyWidgets(node, versionSpec) {
     normalizeOperationWidget(node);
     normalizeSizeWidget(node);
+    const version = widgetByName(node, "version");
+    if (version) {
+        version.label = "模型版本 / Model version";
+        // Authoritative list is shared by the ordinary and concurrent backends.
+        if (Array.isArray(versionSpec?.[0])) setComboValues(version, versionSpec[0]);
+    }
+    const niji = widgetByName(node, "niji");
+    if (niji) niji.label = "niji (legacy)";
     for (const [name, config] of Object.entries(FRIENDLY_COMBOS)) {
         const widget = widgetByName(node, name);
         if (!widget) {
@@ -230,9 +237,12 @@ function activeFields(node) {
     const extra = String(widgetByName(node, "extra")?.value ?? "");
     const explicitVersionFlag = /(?:^|\s)--(?:niji|v|version)(?:\s+|=)\d+(?:\.\d+)?(?=\s|$)/i.test(prompt + " " + extra);
     const niji = widgetByName(node, "niji")?.value && !node.inputs?.some((input) => input.name === "niji" && input.link != null);
+    const directNiji = /^niji [678]$/.test(version);
+    const versionLinked = node.inputs?.some((input) => input.name === "version" && input.link != null);
+    if (directNiji && !versionLinked) fields.delete("niji");
     const niji8 = version === "niji 8" || (niji && (version === "8" || ((!version || version === "unset") && !explicitVersionFlag)))
-        || /(?:^|\s)--niji\s+8(?=\s|$)/i.test(prompt);
-    if (niji8 && !node.inputs?.some((input) => input.name === "version" && input.link != null)) {
+        || (!directNiji && /(?:^|\s)--niji\s+8(?=\s|$)/i.test(prompt));
+    if (niji8 && !versionLinked) {
         fields.delete("quality");
         // Leave any already-set incompatible controls accessible so they can be cleared without losing saved values.
         for (const [name, minimum] of [["cw", -1], ["dw", -1], ["stop", 0]]) {
@@ -271,6 +281,15 @@ function wrapRefreshWidget(node, name) {
     const originalCallback = widget.callback;
     widget.callback = (...args) => {
         const callbackResult = originalCallback?.apply(widget, args);
+        if (name === "version" && !node.seedanceMidjourneyConfiguring) {
+            const choice = String(widget.value ?? "");
+            const niji = widgetByName(node, "niji");
+            // An explicit menu selection replaces the old toggle, but saved values and input links survive.
+            if (choice && choice !== "unset" && niji
+                && !node.inputs?.some((input) => input.name === "niji" && input.link != null)) {
+                niji.value = false;
+            }
+        }
         refreshMidjourneyNode(node);
         return callbackResult;
     };
@@ -291,11 +310,12 @@ app.registerExtension({
                     : null
         );
 
+        const versionSpec = nodeData.input?.required?.version;
         const originalOnNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const result = originalOnNodeCreated?.apply(this, arguments);
             this.seedanceMidjourneyAllowedOperations = allowedOperations;
-            normalizeFriendlyWidgets(this);
+            normalizeFriendlyWidgets(this, versionSpec);
             wrapRefreshWidget(this, "operation");
             wrapRefreshWidget(this, "modal_mode");
             wrapRefreshWidget(this, "size");
@@ -311,10 +331,15 @@ app.registerExtension({
         nodeType.prototype.onConfigure = function () {
             this.seedanceMidjourneyAllowedOperations = allowedOperations;
             migrateLegacyWidgetValues(arguments[0], widgetByName(this, "control_after_generate")?.value);
-            const result = originalOnConfigure?.apply(this, arguments);
-            normalizeFriendlyWidgets(this);
-            refreshMidjourneyNode(this);
-            return result;
+            this.seedanceMidjourneyConfiguring = true;
+            try {
+                const result = originalOnConfigure?.apply(this, arguments);
+                normalizeFriendlyWidgets(this, versionSpec);
+                refreshMidjourneyNode(this);
+                return result;
+            } finally {
+                this.seedanceMidjourneyConfiguring = false;
+            }
         };
 
         const originalOnConnectionsChange = nodeType.prototype.onConnectionsChange;

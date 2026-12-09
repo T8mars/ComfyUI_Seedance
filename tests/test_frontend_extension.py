@@ -245,7 +245,7 @@ class FrontendExtensionTests(unittest.TestCase):
             'wrapRefreshWidget(this, "operation")',
             'wrapRefreshWidget(this, "modal_mode")',
             'wrapRefreshWidget(this, "size")',
-            "normalizeFriendlyWidgets(this)",
+            "normalizeFriendlyWidgets(this, versionSpec)",
             'migrateLegacyWidgetValues(arguments[0], widgetByName(this, "control_after_generate")?.value)',
             "values.splice(CUSTOM_SIZE_WIDGET_INDEX, 0, \"\")",
             'fields.delete("custom_size")',

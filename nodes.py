@@ -1353,18 +1353,10 @@ FLOWMUSIC_OPERATIONS = list(FLOWMUSIC_ACTION_SPECS)
 
 MIDJOURNEY_SPEEDS = ["relax", "fast", "turbo", "unset"]
 MIDJOURNEY_NIJI8 = "niji 8"
+MIDJOURNEY_LEGACY_NIJI_CHOICES = {"niji 7": "7", "niji 6": "6"}
 MIDJOURNEY_VERSIONS = [
-    "8.2",
-    "8.1",
-    "7",
-    "6.1",
-    "6",
-    "5",
-    "5.1",
-    "5.2",
-    "unset",
-    "8",
-    MIDJOURNEY_NIJI8,
+    "8.2", "8.1", "7", MIDJOURNEY_NIJI8, *MIDJOURNEY_LEGACY_NIJI_CHOICES,
+    "8", "6.1", "6", "5.2", "5.1", "5", "unset",
 ]
 MIDJOURNEY_DIMENSIONS = ["SQUARE", "PORTRAIT", "LANDSCAPE", "unset"]
 MIDJOURNEY_QUALITIES = ["1", "0.25", "0.5", "2", "unset"]
@@ -16646,8 +16638,10 @@ class MidjourneyMultiAction:
                 {
                     "default": MIDJOURNEY_OPERATION_LABELS["midjourney-imagine"],
                     "tooltip": (
-                        "Select a documented Midjourney action; the suffix explains its use. | "
-                        "选择 Midjourney 操作，后缀标明用途。"
+                        "Imagine and Edits support model selection. Describe extracts text only. "
+                        "Actions based on a task ID operate on that task, not on a newly selected MJ version. | "
+                        "文生图 / 参考图生成、图片编辑可选择模型版本；图片反推只输出提示词，"
+                        "基于 task_id 的后续操作使用原任务结果。"
                     ),
                 },
             ),
@@ -16711,7 +16705,12 @@ class MidjourneyMultiAction:
                 MIDJOURNEY_VERSIONS,
                 {
                     "default": "8.2",
-                    "tooltip": "Default 8.2. Select niji 8, or enable niji with version unset. | 默认 8.2。虹图 8 可直接选 niji 8，或开启 niji 并将版本设为 unset。",
+                    "tooltip": (
+                        "Model version for Imagine/Edits. Select Niji 8/7/6 directly, or use the legacy niji toggle. "
+                        "Default: v8.2. Use unset if selecting via prompt flags. | "
+                        "支持直接选择虹图 8/7/6，无需打开旧版 niji 开关。默认 v8.2。"
+                        "如用提示词指定版本，可选择 unset。"
+                    ),
                 },
             ),
             "seed": (
@@ -17107,6 +17106,12 @@ class MidjourneyMultiAction:
         prompt = str(payload.get("prompt") or "")
         flag_text = prompt + " " + str(payload.get("extra") or "")
         niji8_prompt = bool(re.search(r"(?<!\S)--niji\s+8(?=\s|$)", prompt, re.I))
+        if version in MIDJOURNEY_LEGACY_NIJI_CHOICES:
+            if niji8_prompt:
+                raise SeedanceAPIError("Remove conflicting --niji 8 to use the selected Niji version")
+            # The API documents numeric version plus niji=true for these two models.
+            payload["version"] = version = MIDJOURNEY_LEGACY_NIJI_CHOICES[version]
+            payload["niji"] = niji = True
         explicit_version_flag = re.search(
             r"(?<!\S)--(?:niji|v|version)(?:\s+|=)\d+(?:\.\d+)?(?=\s|$)", flag_text, re.I
         )
@@ -17153,6 +17158,8 @@ class MidjourneyMultiAction:
                 "niji requires version 5, 6, or 7 when version is supplied | "
                 "启用 niji 时，version 只能为 5、6 或 7"
             )
+        if niji and payload.get("iw", 0) > 2:
+            raise SeedanceAPIError("Niji image weight (iw) must be between 0 and 2")
         if payload.get("raw") and version == "5":
             raise SeedanceAPIError(
                 "raw requires version 5.1 or newer | raw 需要 version 5.1 或更高"
