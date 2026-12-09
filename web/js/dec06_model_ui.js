@@ -2,7 +2,7 @@ import { app } from "../../../scripts/app.js";
 import { originalSeedanceNodeName } from "./concurrent_node_ui.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
-const KEYS = new Set(["Vivix_W1_2_Video", "PixVerse_V6_Max_Video", "Flux_3_1_Image", "MAI_Transcribe_2_5"]);
+const KEYS = new Set(["Vivix_W1_2_Video", "PixVerse_V6_Max_Video", "Flux_3_1_Image", "Zhenzhen_Image_NB_3", "MAI_Transcribe_2_5"]);
 const NUMBERED = /^(image|video|audio)(\d+)$/;
 const INSTALLED = Symbol("seedanceDec06");
 

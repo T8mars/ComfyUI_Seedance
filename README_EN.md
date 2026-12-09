@@ -4,6 +4,14 @@
 
 ComfyUI nodes for video, image, audio, speech, music, and 3D generation through [api.seedance.nz](https://api.seedance.nz). The plugin supports local ComfyUI media inputs, asynchronous task polling, resilient result downloads, standard seed controls, error skipping, and optional concurrent execution.
 
+## Nano Banana 3
+
+The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [reference editing](examples/zhenzhen-image-nb-3图像编辑.json). Connect up to 14 references in socket order; each connection reveals the next socket. The API returns one image at 1K, 2K or 4K. The node also has a concurrent submit variant. The ComfyUI seed only controls local caching and is not sent to the API.
+
+## v0.28.21 - 2026-12-09
+
+- Added the standalone Nano Banana 3 node (`zhenzhen-image-nb-3`) with 1K / 2K / 4K, up to 14 ordered references, and concurrent submission. Includes [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [two-reference editing](examples/zhenzhen-image-nb-3图像编辑.json) workflows.
+
 ## v0.28.20 - 2026-12-09
 
 - A standalone Tripo H3.5 node for [text](examples/tripo-h-v3.5-text-to-3d.json), [single-image](examples/tripo-h-v3.5-image-to-3d.json) and [multiview](examples/tripo-h-v3.5-multiview-to-3d.json) generation, with GLB preview and saving. Multiview exposes all four ports and accepts 2–4 consecutive views in front, left, back, right order.

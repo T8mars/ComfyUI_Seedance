@@ -24,6 +24,14 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 
 本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
+## Nano Banana 3
+
+独立节点 `Zhenzhen Image Nano Banana 3 生成/编辑` 支持 [文生图](examples/zhenzhen-image-nb-3文生图.json)和[参考图编辑](examples/zhenzhen-image-nb-3图像编辑.json)。不接图为文生图；编辑可按端口顺序接入最多 14 张，连接后会显示下一个参考图端口。分辨率为 1K、2K 或 4K，每次输出一张。节点也有并发提交版本；ComfyUI 的种子仅控制本地缓存，不发送到 API。
+
+## v0.28.21（2026-12-09）
+
+- 新增独立 Nano Banana 3 节点 `zhenzhen-image-nb-3`，支持 1K / 2K / 4K、最多 14 张顺序参考图和并发提交。新增[文生图](examples/zhenzhen-image-nb-3文生图.json)与[双图编辑](examples/zhenzhen-image-nb-3图像编辑.json)工作流。
+
 ## v0.28.20（2026-12-09）
 
 - 独立 Tripo H3.5 节点，支持[文生](examples/tripo-h-v3.5-text-to-3d.json)、[单图](examples/tripo-h-v3.5-image-to-3d.json)、[多视图](examples/tripo-h-v3.5-multiview-to-3d.json)并可预览和保存 GLB。多视图四个端口固定可见，需按正、左、后、右连续连接 2–4 张图。

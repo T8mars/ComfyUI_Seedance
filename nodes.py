@@ -13046,6 +13046,87 @@ class ZhenzhenImageNB21(SeedanceImageNodeBase):
                 "result": (image, image_url, task_id, response)}
 
 
+class ZhenzhenImageNB3(SeedanceImageNodeBase):
+    """Independent Nano Banana 3 generation and ordered reference editing."""
+
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("image", "image_url", "task_id", "response")
+    MODEL = "zhenzhen-image-nb-3"
+    MAX_REFERENCES = 14
+    RESOLUTIONS = ["1K", "2K", "4K"]
+    RATIOS = ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3",
+              "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "prompt": ("STRING", {"default": "", "multiline": True,
+                                      "tooltip": "必填，1–10000 字符 | Required, 1–10000 characters"}),
+                "aspect_ratio": (cls.RATIOS, {"default": "1:1"}),
+                "resolution": (cls.RESOLUTIONS, {"default": "1K"}),
+            },
+            "optional": {
+                **{f"image{i}": ("IMAGE",) for i in range(1, cls.MAX_REFERENCES + 1)},
+                "api_config": ("SEEDANCE_CONFIG", {}),
+                "skip_error": ("BOOLEAN", {"default": False}),
+            },
+        }
+
+    @classmethod
+    def _request(cls, kwargs, strict):
+        prompt = nov21_models.text(kwargs, "prompt", 10000, required=strict).strip()
+        aspect_ratio = nov21_models.choice(kwargs, "aspect_ratio", cls.RATIOS)
+        resolution = nov21_models.text(kwargs, "resolution", default="1K").upper()
+        if resolution not in cls.RESOLUTIONS:
+            raise SeedanceAPIError("NB 3 resolution must be 1K, 2K or 4K")
+        return {"model": cls.MODEL, "prompt": prompt, "aspect_ratio": aspect_ratio,
+                "resolution": resolution}, h3_comfy.slots(kwargs, "image", cls.MAX_REFERENCES)
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            cls._request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    @property
+    def _log_prefix(self):
+        return self.MODEL
+
+    def _execute_inner(self, **kwargs):
+        body, refs = self._request(kwargs, True)
+        encoded = [(index, nov21_models.image_bytes(image, f"image{index}")) for index, image in refs]
+        config = get_config(kwargs.get("api_config"))
+        pbar = _make_progress_bar(100)
+
+        def progress(value):
+            if pbar is not None:
+                pbar.update_absolute(int(value), 100)
+
+        for index, data in encoded:
+            url = upload_media(data, f"nb3_reference_{index}.png", "image/png", config,
+                               logger_prefix=self._log_prefix)
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or not parsed.hostname:
+                raise SeedanceAPIError("NB 3 upload must return a public HTTPS reference URL")
+            body.setdefault("images", []).append(url)
+            progress(15 * len(body["images"]) / len(encoded))
+        task = submit_image_task(body, config, logger_prefix=self._log_prefix)
+        progress(20)
+        final = poll_image_task(task, config, on_progress=lambda value: progress(20 + value * .75),
+                                logger_prefix=self._log_prefix)
+        url = extract_image_url(final)
+        image = download_image(url, logger_prefix=self._log_prefix)
+        progress(100)
+        response = json.dumps(final, ensure_ascii=False, indent=2)
+        return {"ui": {"text": [url, response]}, "result": (image, url, task, response)}
+
+
 class ZhenzhenImageNB(SeedanceImageNodeBase):
     """Zhenzhen Nano Banana text-to-image and image editing."""
 
@@ -18165,6 +18246,7 @@ NODE_CLASS_MAPPINGS = {
     "Wan_2_7_Global_Image": Wan27GlobalImage,
     "Zhenzhen_Image_NB": ZhenzhenImageNB,
     "Zhenzhen_Image_NB_2_1": ZhenzhenImageNB21,
+    "Zhenzhen_Image_NB_3": ZhenzhenImageNB3,
     "Zhenzhen_Image_NB_Lowprice": ZhenzhenImageNBLowprice,
     "MAI_Image_2_6": MAIImage26,
     "Moss_Image": MossImage,
@@ -18381,6 +18463,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Wan_2_7_Global_Image": "Wan 2.7 海外图像生成/编辑（3 合 1）",
     "Zhenzhen_Image_NB": "Zhenzhen Image Nano Banana 生成/编辑",
     "Zhenzhen_Image_NB_2_1": "Zhenzhen Image Nano Banana 2.1 生成/编辑",
+    "Zhenzhen_Image_NB_3": "Zhenzhen Image Nano Banana 3 生成/编辑",
     "Zhenzhen_Image_NB_Lowprice": "Zhenzhen Image NB Pro / 2.1 Lowprice 生成/编辑",
     "MAI_Image_2_6": "MAI Image 2.6 / Flash 生成/编辑",
     "Moss_Image": "Moss Image 图像生成/编辑",
