@@ -42,6 +42,18 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - [LTX 去字幕与水印](examples/ltx-subtitle-watermark-remove.json)：输入一段自己有权处理的 5–20 秒 MP4/MOV，不用填写提示词或输出时长。
 - FLUX 3.1 Video：[文生](examples/flux-3.1-video-text.json)、[首帧](examples/flux-3.1-video-frame.json)、[混合参考](examples/flux-3.1-video-reference.json)。支持 5–20 秒、720p 至 4K，输出带音轨；混合参考最多 8 项媒体。自动模式下单图视为首帧，单图作参考时请选择 reference。
 
+### Seedance 2.0 / 2.5 Discount 与 Nano Banana 3 低价分层
+
+- **Seedance 2.0 Discount**：[文生](examples/seedance-2.0-discount-t2v.json)、[首尾帧](examples/seedance-2.0-discount-i2v.json)、[多模态（示例用单张参考图）](examples/seedance-2.0-discount-multi.json)。480p/720p、4–15 秒。多模态最多 9 图、3 视频、3 音频，合计最多 12 项；参考视频累计最多 15 秒。
+- **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
+- **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
+
+## v0.28.26（2026-12-11）
+
+- 新增 Seedance 2.0 / 2.5 Discount 两个独立节点及对应并发提交节点，共 6 个模型，支持文生、首尾帧和多模态参考。
+- 新增 [Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)独立节点，从单张图拆分 3–6 张有序 PNG 图层。7 份示例均不含密钥。
+- 2.0 多模态示例使用已实测成功的单张参考图；本次三类混合素材测试返回上游错误。2.5 三类混合素材实测通过。
+
 ## v0.28.25（2026-12-10）
 
 - 新增 [LTX 视频去字幕与水印](examples/ltx-subtitle-watermark-remove.json)独立节点和视频并发提交节点，输入一段有权处理的 5–20 秒视频，无需提示词。

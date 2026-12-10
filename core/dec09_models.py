@@ -10,6 +10,7 @@ from .nov21_models import image_bytes, text
 
 FAST = "minimax-h3-comfyui-charswap-fast-token"
 LAYERS = "zhenzhen-image-nb-3-layer-decomposition"
+LAYERS_LOWPRICE = "zhenzhen-image-nb-3-layer-decomposition-lowprice"
 SECONDS = [str(n) for n in range(5, 16)]
 RESOLUTIONS = ["1K", "2K", "4K"]
 RATIOS = ["auto", "1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3",
@@ -46,7 +47,7 @@ def fast_prepare(kwargs):
     ]
 
 
-def layers_request(kwargs):
+def layers_request(kwargs, *, lowprice=False):
     prompt = text(kwargs, "prompt", 10000).strip()
     resolution = text(kwargs, "resolution", default="2K").upper()
     if resolution not in RESOLUTIONS:
@@ -66,12 +67,13 @@ def layers_request(kwargs):
         if type(count) is not int or not 3 <= count <= 6:
             raise SeedanceAPIError("NB 3 decomposes into 3–6 layers, including the background")
         meta["num_layers"] = count
-    body = {"model": LAYERS, "metadata": meta}
-    seed = kwargs.get("seed", -1)
-    if type(seed) is not int or seed < -1:
-        raise SeedanceAPIError("Layer seed must be a nonnegative integer or -1 to omit")
-    if seed != -1:
-        body["seed"] = seed
+    body = {"model": LAYERS_LOWPRICE if lowprice else LAYERS, "metadata": meta}
+    if not lowprice:
+        seed = kwargs.get("seed", -1)
+        if type(seed) is not int or seed < -1:
+            raise SeedanceAPIError("Layer seed must be a nonnegative integer or -1 to omit")
+        if seed != -1:
+            body["seed"] = seed
     if prompt:
         body["prompt"] = prompt
     return body

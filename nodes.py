@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10246,6 +10246,7 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
     """Submit documented legacy video tasks after preparing every local reference."""
 
     REQUIRE_HTTPS_UPLOADS = False
+    HTTPS_UPLOAD_ERROR = "FLUX 3.1 requires public HTTPS reference URLs"
 
     def _execute_inner(self, **kwargs):
         body, media = self.prepare(kwargs)
@@ -10255,7 +10256,7 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
             location = body if field == "images" else body["metadata"]
             url = upload_media(data, filename, mime, config, logger_prefix=self._log_prefix)
             if self.REQUIRE_HTTPS_UPLOADS and not nov21_models.public_url(url, https=True):
-                raise SeedanceAPIError("FLUX 3.1 requires public HTTPS reference URLs")
+                raise SeedanceAPIError(self.HTTPS_UPLOAD_ERROR)
             location.setdefault(field, []).append(url)
             self._update_progress(pbar, 15 * index / len(media))
         task = submit_legacy_video_task(body, config, logger_prefix=self._log_prefix)
@@ -10321,6 +10322,49 @@ class Flux31Video(_LegacyReferenceVideo):
         return True
 
     prepare = staticmethod(ltx_flux31.flux_prepare)
+
+
+class _SeedanceDiscountVideo(_LegacyReferenceVideo):
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "Seedance Discount requires public HTTPS reference URLs"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        version = cls.VERSION
+        return {"required": {
+            "model": (seedance_discount.MODELS[version], {"default": seedance_discount.MODELS[version][0]}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "Required in all modes, up to 7000 characters | 所有模式必填，最多 7000 字符"}),
+            "seconds": ("INT", {"default": 5, "min": 4, "max": seedance_discount.MAX_SECONDS[version],
+                                   "tooltip": "2.5 Multi with video reference: up to 20 s | 2.5 多模态接参考视频时最多 20 秒"}),
+            "resolution": (seedance_discount.RESOLUTIONS, {"default": "480p"}),
+            "ratio": (seedance_discount.RATIOS, {"default": "16:9", "tooltip":
+                "I2V follows the first frame, regardless of this setting | 图生模式自动跟随首帧"}),
+        }, "optional": {
+            **{f"{family}{i}": (family.upper(),) for family, count in seedance_discount.LIMITS[version].items()
+               for i in range(1, count + 1)},
+            "api_config": ("SEEDANCE_CONFIG", {}),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            seedance_discount.request(cls.VERSION, kwargs, strict=strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def prepare(self, kwargs):
+        return seedance_discount.prepare(self.VERSION, kwargs)
+
+
+class Seedance20DiscountVideo(_SeedanceDiscountVideo):
+    VERSION = "2.0"
+
+
+class Seedance25DiscountVideo(_SeedanceDiscountVideo):
+    VERSION = "2.5"
 
 
 class HappyWanVideo(_LegacyReferenceVideo):
@@ -13215,9 +13259,11 @@ class ZhenzhenImageNB3Lowprice(_ZhenzhenImageNB3Base):
     RATIOS = ["auto", *_ZhenzhenImageNB3Base.RATIOS]
 
 
-class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
+class _NB3LayerDecompositionBase(SeedanceImageNodeBase):
     """Decompose a single source into bottom-to-top lossless PNG layers."""
 
+    LAYER_MODEL = dec09_models.LAYERS
+    LAYER_OUTPUT_PREFIX = "seedance/nb3_layers"
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
@@ -13237,13 +13283,17 @@ class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
             "resolution": (dec09_models.RESOLUTIONS, {"default": "2K"}),
             "aspect_ratio": (dec09_models.RATIOS, {"default": "auto"}),
             "seed": ("INT", {"default": -1, "min": -1, "max": 2**53 - 1, "tooltip": "-1 omits the API seed | -1 不传 API 种子"}),
-            "filename_prefix": ("STRING", {"default": "seedance/nb3_layers"}),
+            "filename_prefix": ("STRING", {"default": cls.LAYER_OUTPUT_PREFIX}),
         }, "optional": {"api_config": ("SEEDANCE_CONFIG", {}), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def _layers_request(cls, kwargs):
+        return dec09_models.layers_request(kwargs, lowprice=cls.LAYER_MODEL == dec09_models.LAYERS_LOWPRICE)
 
     @classmethod
     def VALIDATE_INPUTS(cls, strict=False, **kwargs):
         try:
-            dec09_models.layers_request(kwargs)
+            cls._layers_request(kwargs)
             if strict and kwargs.get("image") is None:
                 raise SeedanceAPIError("NB 3 decomposition requires one source image")
         except SeedanceAPIError as exc:
@@ -13252,7 +13302,7 @@ class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
 
     @property
     def _log_prefix(self):
-        return dec09_models.LAYERS
+        return self.LAYER_MODEL
 
     def _make_error_result(self, message):
         image = make_error_image(message)
@@ -13260,8 +13310,10 @@ class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
         return {"ui": {"text": [response]}, "result": (
             [image], [image.new_zeros(image.shape[:3])], "[]", 0, "", response, "[]", "[]")}
 
-    def _execute_inner(self, image, filename_prefix="seedance/nb3_layers", **kwargs):
-        body = dec09_models.layers_request(kwargs)
+    def _execute_inner(self, image, filename_prefix=None, **kwargs):
+        if filename_prefix is None:
+            filename_prefix = self.LAYER_OUTPUT_PREFIX
+        body = self._layers_request(kwargs)
         image_artifacts.output_target(filename_prefix)
         config = get_config(kwargs.get("api_config"))
         data = nov21_models.image_bytes(image, "image")
@@ -13292,6 +13344,25 @@ class ZhenzhenImageNB3LayerDecomposition(SeedanceImageNodeBase):
         return {"ui": {"images": entries}, "result": (
             pictures, masks, json.dumps(urls), len(urls), task, json.dumps(final, ensure_ascii=False),
             json.dumps(paths, ensure_ascii=False), json.dumps(layers, ensure_ascii=False))}
+
+
+class ZhenzhenImageNB3LayerDecomposition(_NB3LayerDecompositionBase):
+    """Standard NB3 decomposition retains API seed support."""
+
+
+class ZhenzhenImageNB3LayerDecompositionLowprice(_NB3LayerDecompositionBase):
+    """Lowprice NB3 decomposition: the ComfyUI seed controls cache only."""
+
+    LAYER_MODEL = dec09_models.LAYERS_LOWPRICE
+    LAYER_OUTPUT_PREFIX = "seedance/nb3_layers_lowprice"
+    SEEDANCE_EXPLICIT_CACHE_ONLY_SEED = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        fields = super().INPUT_TYPES()
+        fields["required"]["seed"] = ("INT", {"default": 0, "min": 0, "max": 2**53 - 1,
+            "tooltip": "Controls ComfyUI caching only | 仅控制 ComfyUI 缓存，不发送给 API"})
+        return fields
 
 
 class ZhenzhenImageNB(SeedanceImageNodeBase):
@@ -18352,6 +18423,8 @@ NODE_CLASS_MAPPINGS = {
     "Magi_2_Video": Magi2Video,
     "LTX_Subtitle_Watermark_Remove": LTXSubtitleWatermarkRemove,
     "Flux_3_1_Video": Flux31Video,
+    "Seedance_2_0_Discount_Video": Seedance20DiscountVideo,
+    "Seedance_2_5_Discount_Video": Seedance25DiscountVideo,
     "Kling_V4_Long_Image": Kling4LongImage,
     "Gemini_2_5_TTS": Gemini25TTS,
     "Minimax_H3_ComfyUI_Max_10020_Token": MinimaxH3WFToken,
@@ -18434,6 +18507,7 @@ NODE_CLASS_MAPPINGS = {
     "Zhenzhen_Image_NB_3": ZhenzhenImageNB3,
     "Zhenzhen_Image_NB_3_Lowprice": ZhenzhenImageNB3Lowprice,
     "Zhenzhen_Image_NB_3_Layer_Decomposition": ZhenzhenImageNB3LayerDecomposition,
+    "Zhenzhen_Image_NB_3_Layer_Decomposition_Lowprice": ZhenzhenImageNB3LayerDecompositionLowprice,
     "Zhenzhen_Image_NB_Lowprice": ZhenzhenImageNBLowprice,
     "MAI_Image_2_6": MAIImage26,
     "Moss_Image": MossImage,
@@ -18625,6 +18699,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Seedance_ImageToVideo": "Seedance 图生视频 (Image to Video)",
     "Seedance_MultimodalVideo": "Seedance 多模态视频 (Multimodal Video)",
     "Seedance_2_5_Video": "Seedance 2.5 Standard / Flash 视频生成（12 合 1）",
+    "Seedance_2_0_Discount_Video": "Seedance 2.0 Discount 视频生成（3 合 1）",
+    "Seedance_2_5_Discount_Video": "Seedance 2.5 Discount 视频生成（3 合 1）",
     "Seedream_V5_Pro_Image": "Seedream / Dola Seedream V5 Pro/Flash 图像生成/编辑（8 合 1）",
     "Seedream_V5_Pro_Layer_Decomposition": "Seedream / Dola Seedream V5 Pro/Flash 图层拆分（4 合 1）",
     "Zhenzhen_Image_G2": "Zhenzhen Image G 图像生成/编辑",
@@ -18656,6 +18732,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Zhenzhen_Image_NB_3": "Zhenzhen Image Nano Banana 3 生成/编辑",
     "Zhenzhen_Image_NB_3_Lowprice": "Zhenzhen Image Nano Banana 3 低价版 生成/编辑",
     "Zhenzhen_Image_NB_3_Layer_Decomposition": "Zhenzhen Image Nano Banana 3 图层拆分",
+    "Zhenzhen_Image_NB_3_Layer_Decomposition_Lowprice": "Zhenzhen Image Nano Banana 3 图层拆分（低价版）",
     "Zhenzhen_Image_NB_Lowprice": "Zhenzhen Image NB Pro / 2.1 Lowprice 生成/编辑",
     "MAI_Image_2_6": "MAI Image 2.6 / Flash 生成/编辑",
     "Moss_Image": "Moss Image 图像生成/编辑",

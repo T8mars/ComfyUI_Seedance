@@ -82,6 +82,8 @@ PURE_VIDEO_NODE_KEYS = (
     "Magi_2_Video",
     "LTX_Subtitle_Watermark_Remove",
     "Flux_3_1_Video",
+    "Seedance_2_0_Discount_Video",
+    "Seedance_2_5_Discount_Video",
     "Minimax_H3_ComfyUI_Max_10020_Token",
     "Minimax_H3_ComfyUI_Max_10021_Token",
     "Minimax_H3_ComfyUI_CharSwap_Token",

@@ -22,6 +22,18 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - [LTX cleanup](examples/ltx-subtitle-watermark-remove.json) accepts one authorized 5–20 second MP4/MOV clip and does not need a prompt or requested output duration.
 - FLUX 3.1 Video: [text](examples/flux-3.1-video-text.json), [first frame](examples/flux-3.1-video-frame.json), and [mixed references](examples/flux-3.1-video-reference.json). It supports 5–20 seconds, 720p through 4K, and always generates audio. Mixed references support up to eight media inputs in total. Auto treats one image as the first frame; select reference when that image is only a reference.
 
+### Seedance 2.0 / 2.5 Discount and Nano Banana 3 Lowprice Layers
+
+- **Seedance 2.0 Discount**: [text](examples/seedance-2.0-discount-t2v.json), [first/last frame](examples/seedance-2.0-discount-i2v.json), and [multimodal (single-image example)](examples/seedance-2.0-discount-multi.json). 480p/720p, 4–15 seconds. Multi supports nine images, three videos and three audio clips at most, with 12 references in total and up to 15 seconds of combined reference video.
+- **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
+- **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
+
+## v0.28.26 - 2026-12-11
+
+- Added two standalone Seedance 2.0 / 2.5 Discount nodes with concurrent video submission, covering six models for text, first/last frame, and multimodal input.
+- Added [Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json) to split one input into 3–6 ordered PNG layers. Includes seven blank-key examples.
+- The 2.0 multimodal example uses a verified single image; the image/video/audio trial returned a provider error. The 2.5 mixed-media trial succeeded.
+
 ## v0.28.25 - 2026-12-10
 
 - Added standalone and concurrent [LTX overlay cleanup](examples/ltx-subtitle-watermark-remove.json) for one authorized 5–20 second video, without a prompt.
