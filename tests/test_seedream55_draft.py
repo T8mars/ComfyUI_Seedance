@@ -251,7 +251,7 @@ class DraftTests(unittest.TestCase):
             self.assertTrue(client.download_video_with_path(URL, file_extension="mov")[1].endswith(".mov"))
 
     def test_eleven_examples_blank_keys_connections_and_layer_alpha_saving(self):
-        files = [path for path in (ROOT/"examples").glob("*.json") if "5.5" in path.name or path.name == "Seedream55透明PNG.json" or "draft-to-video" in path.name]
+        files = [path for path in (ROOT/"examples").glob("*.json") if "5.5" in path.name or path.name == "Seedream55透明PNG.json" or (path.name.startswith("seedance-2.5-") and "draft-to-video" in path.name)]
         self.assertEqual(len(files), 11)
         for path in files:
             graph = json.loads(path.read_text(encoding="utf-8"))

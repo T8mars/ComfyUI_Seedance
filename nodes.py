@@ -79,7 +79,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount, dec15_models
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -863,7 +863,7 @@ MUREKA_BGM_MODELS = ["mureka-v8-bgm", "mureka-v9-bgm"]
 WHISPER_TRANSCRIPTION_MODEL = "whisper-1"
 WHISPER_RESPONSE_FORMATS = ["json", "verbose_json", "srt", "text", "vtt"]
 
-SUNO_V6_VERSIONS = ["v6", "v6-wild", "v6-mini"]
+SUNO_V6_VERSIONS = ["v6", "v6-wild", "v6-mini", "v6.1"]
 SUNO_VERSIONS = SUNO_V6_VERSIONS + [
     "v3.5", "v4", "v4.5", "v4.5+", "v4.5-all", "v5", "v5.5",
 ]
@@ -9715,6 +9715,55 @@ class _Ideogram46Base(SeedanceImageNodeBase):
         return {"ui": {"text": [url, response]}, "result": (image, url, task, response, mask)}
 
 
+class ZhenzhenIdeogram46(SeedanceImageNodeBase):
+    """Independent Zhenzhen SKU: text generation or 1–6 reference images."""
+
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("image", "image_url", "task_id", "response")
+    _log_prefix = dec15_models.IDEOGRAM
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "prompt": ("STRING", {"default": "", "multiline": True}),
+            "ratio": (dec15_models.IDEOGRAM_RATIOS, {"default": "3:4"}),
+            "resolution": (dec15_models.IDEOGRAM_RES, {"default": "1k"}),
+        }, "optional": {
+            **{f"image{i}": ("IMAGE",) for i in range(1, 7)},
+            "api_config": ("SEEDANCE_CONFIG", {}),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec15_models.ideogram_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _execute_inner(self, **kwargs):
+        body, refs = dec15_models.ideogram_request(kwargs, strict=True)
+        encoded = [(i, nov21_models.image_bytes(image, f"image{i}")) for i, image in refs]
+        cfg = get_config(kwargs.get("api_config"))
+        pbar = _make_progress_bar(100)
+        progress = lambda value: pbar.update_absolute(int(value), 100) if pbar else None
+        if encoded:
+            body["images"] = [upload_media(data, f"image{i}.png", "image/png", cfg,
+                                           logger_prefix=self._log_prefix) for i,data in encoded]
+        task = submit_image_task(body,cfg,logger_prefix=self._log_prefix)
+        progress(20)
+        result = poll_image_task(task,cfg,logger_prefix=self._log_prefix,on_progress=lambda value:progress(20+value*.75))
+        url = extract_image_url(result)
+        image = download_image(url,logger_prefix=self._log_prefix)
+        progress(100)
+        response = json.dumps(result,ensure_ascii=False)
+        return {"ui":{"text":[url,response]},"result":(image,url,task,response)}
+
+
 class Ideogram46(_Ideogram46Base):
     """Ideogram 4.6 text-to-image with an optional transparent background."""
 
@@ -10246,6 +10295,11 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
     """Submit documented legacy video tasks after preparing every local reference."""
 
     REQUIRE_HTTPS_UPLOADS = False
+
+    def _append_reference(self, body, field, url):
+        location = body if field == "images" else body["metadata"]
+        location.setdefault(field, []).append(url)
+
     HTTPS_UPLOAD_ERROR = "FLUX 3.1 requires public HTTPS reference URLs"
 
     def _execute_inner(self, **kwargs):
@@ -10253,20 +10307,140 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
         config = get_config(kwargs.get("api_config"))
         pbar = _make_progress_bar(100)
         for index, (field, filename, mime, data) in enumerate(media, 1):
-            location = body if field == "images" else body["metadata"]
             url = upload_media(data, filename, mime, config, logger_prefix=self._log_prefix)
             if self.REQUIRE_HTTPS_UPLOADS and not nov21_models.public_url(url, https=True):
                 raise SeedanceAPIError(self.HTTPS_UPLOAD_ERROR)
-            location.setdefault(field, []).append(url)
+            self._append_reference(body, field, url)
             self._update_progress(pbar, 15 * index / len(media))
         task = submit_legacy_video_task(body, config, logger_prefix=self._log_prefix)
         self._update_progress(pbar, 20)
         final = poll_legacy_video_task(task, config, logger_prefix=self._log_prefix,
                                       on_progress=lambda value: self._update_progress(pbar, 20 + value * .75))
+        return self._download_result(final, task, pbar)
+
+    def _download_result(self, final, task, pbar):
         url = extract_legacy_video_url(final)
         video = download_video(url, logger_prefix=self._log_prefix)
         self._update_progress(pbar, 100)
         return self._make_success_result(video, url, task, final)
+
+
+class MiaoshouSegmentVideo(_LegacyReferenceVideo):
+    """Return every silent shot as an ordered ComfyUI list, not only the first URL."""
+
+    RETURN_TYPES = ("VIDEO", "STRING", "STRING", "STRING", "STRING", "INT")
+    RETURN_NAMES = ("clips", "clip_urls", "task_id", "response", "local_paths", "clip_count")
+    OUTPUT_IS_LIST = (True, True, False, False, True, False)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"video1": ("VIDEO", {"tooltip":
+            "One MP4/MOV up to 120s. Clips are silent. | 单个 MP4/MOV，最长 120 秒，按原顺序输出无声片段。"})},
+                "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec15_models.segment_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(dec15_models.segment_prepare)
+
+    def _download_result(self, final, task, pbar):
+        urls = dec15_models.segment_urls(final)
+        clips, paths = [], []
+        for i, url in enumerate(urls, 1):
+            video, path = download_video_with_path(url, logger_prefix=self._log_prefix)
+            clips.append(video)
+            paths.append(path)
+            self._update_progress(pbar, 95 + 5 * i / len(urls))
+        response = json.dumps(final, ensure_ascii=False, indent=2)
+        return {"ui": {"text": [*urls, response]}, "result": (clips, urls, task, response, paths, len(clips))}
+
+    def _make_error_result(self, error_msg):
+        result = super()._make_error_result(error_msg)
+        video, url, task, response = result["result"]
+        result["result"] = ([video], [url], task, response, [""], 0)
+        return result
+
+
+class PixVerseV7Video(_LegacyReferenceVideo):
+    """PixVerse V7 text, first-frame and multimodal generation."""
+
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "PixVerse V7 requires a public HTTPS reference URL"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "generation_type": (dec15_models.PIX_MODES, {"default": "auto", "tooltip":
+                "Auto treats one image as first frame; select reference to use a single reference image. | 自动将单图视为首帧；单图作参考时选 reference。"}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "Required except first-frame mode. Use @image1, @video1 or @audio1 with trailing spaces. | 首帧模式可不填；素材名后加空格。"}),
+            "seconds": ("INT", {"default": 5, "min": 3, "max": 60}),
+            "resolution": (dec15_models.PIX_RES, {"default": "720p"}),
+            "ratio": (dec15_models.PIX_RATIOS, {"default": "api_default"}),
+            "generate_audio": ("BOOLEAN", {"default": False}),
+            "nsfw_check": ("BOOLEAN", {"default": False}),
+        }, "optional": {
+            **{f"{media}{i}": (media.upper(),) for media, cap in dec15_models.PIX_LIMITS.items()
+               for i in range(1, cap + 1)},
+            "api_config": ("SEEDANCE_CONFIG", {}),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec15_models.pix_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(dec15_models.pix_prepare)
+
+
+class Kling45Preview(_LegacyReferenceVideo):
+    """Kling 4.5 generation and draft conversion, using the documented legacy API."""
+
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "Kling 4.5 requires a public HTTPS reference URL"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": (dec15_models.KLING, {"default": dec15_models.KLING[0]}),
+            "prompt": ("STRING", {"default": "", "multiline": True}),
+            "seconds": ("INT", {"default": 5, "min": 3, "max": 45}),
+            "resolution": (dec15_models.KLING_RES, {"default": "1080p", "tooltip": "480p is a draft | 480p 为样片"}),
+            "ratio": (dec15_models.KLING_RATIOS, {"default": "api_default"}),
+            "watermark": ("BOOLEAN", {"default": False}),
+        }, "optional": {
+            "image1": ("IMAGE", {"tooltip": "First frame | 首帧"}),
+            "image2": ("IMAGE", {"tooltip": "Last frame; use with first frame for upstream compatibility | 尾帧；建议与首帧一同使用"}),
+            "api_config": ("SEEDANCE_CONFIG", {}),
+            "skip_error": ("BOOLEAN", {"default": False}),
+            "draft_task_id": ("STRING", {"default": "", "tooltip":
+                "Same-account completed 480p draft, valid 14 days. Connect its task_id, not its video URL. | 本账号 14 天内已完成的 480p 样片任务 ID。"}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            dec15_models.kling_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _append_reference(self, body, field, url):
+        if field == "image_with_roles":
+            body["metadata"][field] = [{"url": url, "role": "last_frame"}]
+        else:
+            super()._append_reference(body, field, url)
+
+    prepare = staticmethod(dec15_models.kling_prepare)
 
 
 class LTXSubtitleWatermarkRemove(_LegacyReferenceVideo):
@@ -11729,6 +11903,7 @@ class Miora3D:
 
 class SeedanceLLMAPI:
     CATEGORY = "Seedance/LLM"
+    SEEDANCE_EXPLICIT_CACHE_ONLY_SEED = True
     FUNCTION = "execute"
     OUTPUT_NODE = True
     RETURN_TYPES = ("STRING",) * 4
@@ -11750,6 +11925,10 @@ class SeedanceLLMAPI:
             "history": ("STRING", {"default": "", "tooltip": "Optional previous history_json output."}),
             "api_config": ("SEEDANCE_CONFIG",),
             "skip_error": ("BOOLEAN", {"default": False}),
+            "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "step": 1,
+                              "tooltip": "Local cache control only | 仅控制本地缓存"}),
+            "decision_questions": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "Only Jev: named choice questions as JSON, with type, instructions and criteria. Prompt is the state. | 仅 Jev：填写 questions JSON；prompt 是待判断状态。"}),
         }}
 
     @classmethod
@@ -18405,6 +18584,7 @@ class MAITranscribe25:
 NODE_CLASS_MAPPINGS = {
     "HappyWan_Video": HappyWanVideo,
     "ComfyUI_RelayVSR_X2": RelayVSRX2,
+    "ComfyUI_Miaoshou_Segment_Video": MiaoshouSegmentVideo,
     "ComfyUI_BEN3_Background_Removal": BEN3BackgroundRemoval,
     "ComfyUI_RMBG3_Background_Removal": RMBG3BackgroundRemoval,
     "ComfyUI_FlashVSR_Plus_2K": FlashVSRPlus2K,
@@ -18423,6 +18603,9 @@ NODE_CLASS_MAPPINGS = {
     "Magi_2_Video": Magi2Video,
     "LTX_Subtitle_Watermark_Remove": LTXSubtitleWatermarkRemove,
     "Flux_3_1_Video": Flux31Video,
+    "PixVerse_V7_Video": PixVerseV7Video,
+    "Kling_V4_5_Preview": Kling45Preview,
+    "Zhenzhen_Ideogram_4_6": ZhenzhenIdeogram46,
     "Seedance_2_0_Discount_Video": Seedance20DiscountVideo,
     "Seedance_2_5_Discount_Video": Seedance25DiscountVideo,
     "Kling_V4_Long_Image": Kling4LongImage,
@@ -18630,6 +18813,7 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
 NODE_DISPLAY_NAME_MAPPINGS = {
     "HappyWan_Video": "HappyWan · Standard / Prime · 文生 / 首尾帧 / 参考视频",
     "ComfyUI_RelayVSR_X2": "ComfyUI RelayVSR ×2 视频超分",
+    "ComfyUI_Miaoshou_Segment_Video": "ComfyUI 妙手视频镜头切分 / Miaoshou",
     "ComfyUI_BEN3_Background_Removal": "ComfyUI BEN3 抠图 / 透明背景",
     "ComfyUI_RMBG3_Background_Removal": "ComfyUI RMBG 3.0 抠图 / 透明背景",
     "ComfyUI_FlashVSR_Plus_2K": "ComfyUI FlashVSR+ 视频放大 2K",
@@ -18648,6 +18832,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Magi_2_Video": "MAGI-2 文生 / 首尾帧 / 参考生视频",
     "LTX_Subtitle_Watermark_Remove": "LTX 视频去字幕与水印",
     "Flux_3_1_Video": "FLUX 3.1 文生 / 首帧 / 参考生视频",
+    "PixVerse_V7_Video": "PixVerse V7 · 文生 / 首帧 / 混合参考",
+    "Kling_V4_5_Preview": "Kling 4.5 Preview · 文生 / 图生 / 样片转正片",
+    "Zhenzhen_Ideogram_4_6": "Zhenzhen Ideogram 4.6 · 生成 / 编辑",
     "Kling_V4_Long_Image": "Kling 4.0 长图 · 商品详情 / 网页",
     "Gemini_2_5_TTS": "Gemini 2.5 TTS 语音合成",
     "Minimax_H3_ComfyUI_Max_10020_Token": "MiniMax H3 WF · 固定 768p",

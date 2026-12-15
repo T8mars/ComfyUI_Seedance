@@ -38,6 +38,7 @@ PURE_IMAGE_NODE_KEYS = (
     "Recraft_V2",
     "Ideogram_V4_6",
     "Ideogram_V4_6_Edit",
+    "Zhenzhen_Ideogram_4_6",
     "Kling_V4_Long_Image",
     "Minimax_H3_Image",
     "Qwen_Image_2_1_Turbo",
@@ -76,12 +77,15 @@ PURE_IMAGE_NODE_KEYS = (
 PURE_VIDEO_NODE_KEYS = (
     "HappyWan_Video",
     "ComfyUI_RelayVSR_X2",
+    "ComfyUI_Miaoshou_Segment_Video",
     "ComfyUI_FlashVSR_Plus_2K",
     "Vivix_W1_2_Video",
     "PixVerse_V6_Max_Video",
     "Magi_2_Video",
     "LTX_Subtitle_Watermark_Remove",
     "Flux_3_1_Video",
+    "PixVerse_V7_Video",
+    "Kling_V4_5_Preview",
     "Seedance_2_0_Discount_Video",
     "Seedance_2_5_Discount_Video",
     "Minimax_H3_ComfyUI_Max_10020_Token",
@@ -723,6 +727,15 @@ class SeedanceConcurrentVideoAwait(_ConcurrentAwaitBase):
         [f"video_{index}" for index in range(1, VIDEO_SLOT_COUNT + 1)]
         + ["status_json"]
     )
+
+    # Keep the ten existing VIDEO ports and the raw wait_all API. ComfyUI
+    # flattens each port independently, so ordinary videos still run once.
+    OUTPUT_IS_LIST = (True,) * VIDEO_SLOT_COUNT + (False,)
+    FUNCTION = "collect_videos"
+
+    def collect_videos(self, failure_mode="raise", **kwargs):
+        *videos, status = self.wait_all(failure_mode=failure_mode, **kwargs)
+        return tuple(v if isinstance(v, list) else [v] for v in videos) + (status,)
 
 
 CONCURRENT_NODE_CLASS_MAPPINGS = {

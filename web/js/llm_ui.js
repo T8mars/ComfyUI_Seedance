@@ -4,12 +4,21 @@ import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible }
 
 const KEY = "Seedance_LLM_API";
 const INSTALLED = Symbol("seedanceLLMUI");
+const DECISION = "typesafe/jev-1.14";
+const TEXT_ONLY = new Set(["glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
+    "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra", DECISION]);
 
 function refresh(node) {
     const widget = (name) => node.widgets?.find((item) => item.name === name);
-    setSeedanceWidgetVisible(widget("temperature"), widget("temperature_mode")?.value === "custom");
+    const linked = (node.inputs ?? []).some(input => input.name === "model" && input.link != null);
+    const model = linked ? null : widget("model")?.value;
+    const decision = model === DECISION;
+    setSeedanceWidgetVisible(widget("temperature"), !decision && widget("temperature_mode")?.value === "custom");
+    setSeedanceWidgetVisible(widget("decision_questions"), decision || linked);
+    for (const name of ["history", "system_prompt", "max_tokens", "stream", "temperature_mode"])
+        setSeedanceWidgetVisible(widget(name), !decision);
     for (const input of node.inputs ?? []) {
-        if (/^image[1-4]$/.test(input.name)) setSeedanceInputVisible(node, input, widget("model")?.value !== "glm-5.3");
+        if (/^image[1-4]$/.test(input.name)) setSeedanceInputVisible(node, input, !TEXT_ONLY.has(model));
     }
     resizeSeedanceNode(node, 520);
 }

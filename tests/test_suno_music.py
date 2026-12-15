@@ -180,10 +180,11 @@ class SunoActionSpecTests(unittest.TestCase):
 
     def test_every_operation_has_a_matching_example_workflow(self):
         workflow_paths = sorted((PLUGIN_ROOT / "examples").glob("suno-*.json"))
-        self.assertEqual(len(workflow_paths), 34)
+        self.assertEqual(len(workflow_paths), 35)
+        supplemental = {"suno-v6.1-generation.json"}
         covered = set()
         for workflow_path in workflow_paths:
-            expected = next(
+            expected = "suno-generation" if workflow_path.name in supplemental else next(
                 operation
                 for operation in sorted(EXPECTED_OPERATIONS, key=len, reverse=True)
                 if workflow_path.name.startswith(operation)

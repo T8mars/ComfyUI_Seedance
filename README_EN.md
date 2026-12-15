@@ -28,6 +28,14 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.27 - 2026-12-16
+
+- **[Miaoshou shot splitting](examples/comfyui-miaoshou-segment-video.json)**: connect one MP4/MOV up to 120 seconds. Connect `clips` to Save Video to save all silent MP4 clips in source order. The node also returns URLs, local paths and a clip count. Each concurrent video slot carries all clips from its own job.
+- **PixVerse V7**: [text](examples/pixverse-v7-text.json), [first frame](examples/pixverse-v7-frame.json), and [mixed references](examples/pixverse-v7-reference.json). Supports 3–60 seconds, 480p through 2k, and up to 30 images, five videos and five audio references.
+- **Zhenzhen Ideogram 4.6**: [text](examples/zhenzhen-ideogram-4.6-text.json) and [image editing](examples/zhenzhen-ideogram-4.6-edit.json), with up to six image references and 1k/2k/4k. Separate from the existing Ideogram 4.6 nodes.
+- **Kling 4.5 Preview**: [text](examples/kling-v4.5-preview-t2v.json), [first and last frame](examples/kling-v4.5-preview-i2v.json), and [480p draft to HD](examples/kling-v4.5-preview-draft-to-video.json). The conversion takes the draft task ID, not a media URL. The last-frame-only request is documented but was rejected by the upstream provider during testing; use first and last frames for the verified workflow.
+- **Suno**: `v6.1` is selectable without changing the existing `v6` default. The [example](examples/suno-v6.1-generation.json) saves both audio outputs. Twelve IDs were added to the LLM node. [Jev 1.14](examples/llm-typesafe-jev-1.14.json) uses synchronous structured decisions: use the prompt as the state and enter named questions in `decision_questions`.
+
 ## v0.28.26 - 2026-12-11
 
 - Added two standalone Seedance 2.0 / 2.5 Discount nodes with concurrent video submission, covering six models for text, first/last frame, and multimodal input.

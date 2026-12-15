@@ -17,7 +17,8 @@ from .runtime import check_cancelled
 
 
 BASE_URL = "https://api.seedance.nz"
-# Catalog endpoint tags also include media models. Only documented chat IDs qualify.
+# Catalog tags also include media. Only explicitly documented LLM IDs qualify.
+DECISION_MODEL = "typesafe/jev-1.14"
 MODELS = [
     "qwen/qwen3.8-flash-next", "qwen/qwen3.8-max", "qwen/qwen3.8-omni-flash",
     "deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4-flash-vision-exp",
@@ -30,7 +31,13 @@ MODELS = [
     "moonshotai/kimi-k3.1-pro", "zhenzhen/gk-4.7",
     "zhenzhen/muse-spark-open", "minimax/minimax-m3", "minimax/minimax-m3.1-flash",
     "qwen/qwen4-35b-a3b", "minimax/minimax-m4",
+    "zhenzhen/g6.3-astra-lowprice", "zhenzhen/g6.3-astra", "zhenzhen/muse-ember-1.1",
+    DECISION_MODEL, "zhenzhen/inkling-2-small", "zhenzhen/solar-mini-4.5", "tencent/hy4",
+    "zhenzhen/muse-ember", "zhenzhen/nemotron-3.5-super-vl", "zhenzhen/ergo-1.0",
+    "zhenzhen/nemotron-3-ultra", "glm/glm-5.4",
 ]
+TEXT_ONLY = {"glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
+             "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra"}
 _catalog_cache = {}
 _catalog_lock = threading.Lock()
 
@@ -119,15 +126,20 @@ def history(value):
 
 def validate(kwargs, strict=False):
     if kwargs.get("model") is not None and kwargs["model"] not in MODELS:
-        raise SeedanceAPIError("Select a documented Seedance chat model")
+        raise SeedanceAPIError("Select a documented Seedance LLM")
     for name in ("prompt", "system_prompt", "history"):
         value = kwargs.get(name)
         if value is not None and not isinstance(value, str):
             raise SeedanceAPIError(name + " must be text")
     if strict and not kwargs.get("prompt", "").strip():
         raise SeedanceAPIError("A non-empty prompt is required | 必须填写提示词")
-    if kwargs.get("history") is not None:
-        history(kwargs["history"])
+    messages = history(kwargs["history"]) if kwargs.get("history") is not None else []
+    if kwargs.get("model") == DECISION_MODEL:
+        if kwargs.get("stream") or messages or any(kwargs.get(f"image{i}") is not None for i in range(1,5)):
+            raise SeedanceAPIError("Jev only supports a synchronous text state and structured questions")
+        questions = kwargs.get("decision_questions", "")
+        if strict or questions:
+            decision_questions(questions)
     for name, low, high in (("max_tokens", 1, 32768), ("timeout", 10, 600)):
         value = kwargs.get(name)
         if value is not None and (not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high):
@@ -146,8 +158,31 @@ def validate(kwargs, strict=False):
     return True
 
 
+def decision_questions(value):
+    if not isinstance(value, str) or len(value.encode("utf-8")) > 1024 * 1024:
+        raise SeedanceAPIError("decision_questions must be a JSON object no larger than 1 MiB")
+    try:
+        questions = json.loads(value)
+    except ValueError as exc:
+        raise SeedanceAPIError("Invalid decisions JSON | 请输入 questions JSON") from exc
+    if not isinstance(questions, dict) or not questions:
+        raise SeedanceAPIError("Provide a nonempty object of named decision questions")
+    for name, q in questions.items():
+        if not name.strip() or not isinstance(q, dict) or set(q) != {"type","instructions","criteria"} or q["type"] != "choice":
+            raise SeedanceAPIError("A decision question must have type=choice, instructions and criteria")
+        rules = q["criteria"]
+        if (not isinstance(q["instructions"],str) or not q["instructions"].strip() or
+                not isinstance(rules,dict) or not rules or
+                any(not k.strip() or not isinstance(v,str) or not v.strip() for k,v in rules.items())):
+            raise SeedanceAPIError("Decision criteria must map names to descriptions")
+    return questions
+
+
 def payload(kwargs):
     validate(kwargs, strict=True)
+    if kwargs.get("model") == DECISION_MODEL:
+        return {"model": DECISION_MODEL, "state": kwargs["prompt"].strip(),
+                "questions": decision_questions(kwargs["decision_questions"])}
     messages = history(kwargs.get("history", ""))
     system = kwargs.get("system_prompt", "You are a helpful assistant.").strip()
     if system:
@@ -158,15 +193,15 @@ def payload(kwargs):
         image = kwargs.get(f"image{index}")
         if image is None:
             continue
-        if kwargs.get("model") == "glm-5.3":
-            raise SeedanceAPIError("glm-5.3 is text-only | 该模型仅支持文本")
+        if kwargs.get("model") in TEXT_ONLY:
+            raise SeedanceAPIError(f"{kwargs['model']} is text-only | 该模型仅支持文本")
         shape = getattr(image, "shape", ())
         if len(shape) != 4 or shape[0] != 1 or shape[-1] not in (3, 4) or min(shape[1:3]) < 1 or not torch.isfinite(image).all():
             raise SeedanceAPIError("Each reference requires one finite RGB/RGBA IMAGE")
         data = base64.b64encode(image_to_png_bytes(image)).decode("ascii")
         parts.append({"type": "image_url", "image_url": {"url": "data:image/png;base64,"+data}})
-    if kwargs.get("model") == "glm-5.3" and any(isinstance(message["content"], list) and any(p["type"] == "image_url" for p in message["content"]) for message in messages):
-        raise SeedanceAPIError("glm-5.3 history must contain text only")
+    if kwargs.get("model") in TEXT_ONLY and any(isinstance(message["content"], list) and any(p["type"] == "image_url" for p in message["content"]) for message in messages):
+        raise SeedanceAPIError(f"{kwargs['model']} history must contain text only")
     messages.append({"role": "user", "content": parts if len(parts) > 1 else parts[0]["text"]})
     body = {"model": kwargs.get("model", MODELS[0]), "messages": messages,
             "max_tokens": kwargs.get("max_tokens", 1024), "stream": kwargs.get("stream", False)}
@@ -236,6 +271,19 @@ def complete(config, kwargs, on_progress=None):
     check_origin(config)
     body = payload(kwargs)
     check_cancelled()
+    if body["model"] == DECISION_MODEL:
+        with _session().post(BASE_URL+"/v1/decisions", headers=_headers(config["api_key"]), json=body,
+                             timeout=(8, kwargs.get("timeout", 180)), allow_redirects=False) as response:
+            if response.status_code != 200:
+                raise SeedanceAPIError(f"Jev returned HTTP {response.status_code}; request was not replayed")
+            result = response.json()
+        answers = result.get("answers") if isinstance(result,dict) else None
+        if not isinstance(answers,dict) or any(
+                not isinstance(answers.get(name),dict) or answers[name].get("choice") not in q["criteria"]
+                for name,q in body["questions"].items()):
+            raise SeedanceAPIError("Jev response is missing a valid choice")
+        check_cancelled()
+        return json.dumps(answers, ensure_ascii=False), "", "[]", json.dumps(result, ensure_ascii=False)
     response = _session().post(BASE_URL+"/v1/chat/completions", headers=_headers(config["api_key"]), json=body,
                                timeout=(8, kwargs.get("timeout", 180)), stream=body["stream"], allow_redirects=False)
     try:

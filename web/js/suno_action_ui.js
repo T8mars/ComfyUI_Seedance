@@ -21,7 +21,7 @@ const MODEL_AUDIO_FIELDS = Array.from({ length: 24 }, (_, index) => {
     const slot = index + 1;
     return [`audio${slot}`, `audio_url${slot}`];
 }).flat();
-const V6_VERSIONS = ["v6", "v6-wild", "v6-mini"];
+const V6_VERSIONS = ["v6", "v6-wild", "v6-mini", "v6.1"];
 const ALL_VERSIONS = [
     ...V6_VERSIONS,
     "v3.5",
