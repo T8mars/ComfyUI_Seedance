@@ -40,6 +40,42 @@ class LLMTests(unittest.TestCase):
         self.assertTrue(cls.SEEDANCE_CACHE_ONLY_SEED)
         self.assertNotIn("Seedance_LLM_API", concurrent_nodes.PURE_IMAGE_NODE_KEYS + concurrent_nodes.PURE_VIDEO_NODE_KEYS)
 
+    def test_deepseek_1214_catalog_and_workflows(self):
+        model = "deepseek/deepseek-v4.1-flash-1214"
+        original = "deepseek/deepseek-v4.1-flash"
+        values, options = nodes.SeedanceLLMAPI.INPUT_TYPES()["required"]["model"]
+        self.assertEqual(options["default"], "qwen/qwen3.8-flash-next")
+        self.assertEqual(values.count(model), 1)
+        self.assertLess(values.index(original), values.index(model))
+        with patch.object(llm, "_session") as session:
+            session.return_value.get.return_value = response({"data": [
+                {"id": model}, {"id": original}, {"id": model}, {"id": model + "-unknown"}]})
+            self.assertEqual(llm.catalog(CONFIG, force=True), [original, model])
+        for vision in (False, True):
+            suffix = "-vision-stream" if vision else ""
+            path = ROOT / "examples" / f"llm-deepseek-v4.1-flash-1214{suffix}.json"
+            graph = json.loads(path.read_text(encoding="utf-8"))
+            by_type = {node["type"]: node for node in graph["nodes"]}
+            self.assertEqual(by_type["Seedance_Config"]["widgets_values"], [llm.BASE_URL, ""])
+            chat = by_type["Seedance_LLM_API"]
+            self.assertEqual(chat["widgets_values"][0], model)
+            self.assertIs(chat["widgets_values"][4], vision)
+            self.assertIn([chat["id"], 0, by_type["PreviewAny"]["id"], 0, "STRING"],
+                          [link[1:] for link in graph["links"]])
+            if vision:
+                self.assertIn([by_type["LoadImage"]["id"], 0, chat["id"], 0, "IMAGE"],
+                              [link[1:] for link in graph["links"]])
+            body = llm.payload({"model": model, "prompt": chat["widgets_values"][2],
+                                "stream": vision, "image1": IMAGE if vision else None, "seed": 99})
+            self.assertEqual(body["model"], model)
+            self.assertIs(body["stream"], vision)
+            self.assertNotIn("seed", body)
+            content = body["messages"][-1]["content"]
+            if vision:
+                self.assertEqual([item["type"] for item in content], ["text", "image_url"])
+            else:
+                self.assertEqual(content, chat["widgets_values"][2])
+
     def test_only_exact_https_seedance_origin_accepted_before_http(self):
         for url in ("http://api.seedance.nz", "https://api.seedance.nz.evil.example", "https://other.example", "https://api.seedance.nz/v1", "https://user@api.seedance.nz", "https://api.seedance.nz:444", "https://api.seedance.nz?host=other.example", "https://api.seedance.nz/#x"):
             with patch.object(llm, "_session") as session:

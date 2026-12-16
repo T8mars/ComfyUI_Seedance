@@ -19,6 +19,13 @@ from .runtime import check_cancelled
 BASE_URL = "https://api.seedance.nz"
 # Catalog tags also include media. Only explicitly documented LLM IDs qualify.
 DECISION_MODEL = "typesafe/jev-1.14"
+# Keep this workflow set stable when new models are appended to the catalog.
+DEC15_MODELS = (
+    "zhenzhen/g6.3-astra-lowprice", "zhenzhen/g6.3-astra", "zhenzhen/muse-ember-1.1",
+    DECISION_MODEL, "zhenzhen/inkling-2-small", "zhenzhen/solar-mini-4.5", "tencent/hy4",
+    "zhenzhen/muse-ember", "zhenzhen/nemotron-3.5-super-vl", "zhenzhen/ergo-1.0",
+    "zhenzhen/nemotron-3-ultra", "glm/glm-5.4",
+)
 MODELS = [
     "qwen/qwen3.8-flash-next", "qwen/qwen3.8-max", "qwen/qwen3.8-omni-flash",
     "deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4-flash-vision-exp",
@@ -31,10 +38,8 @@ MODELS = [
     "moonshotai/kimi-k3.1-pro", "zhenzhen/gk-4.7",
     "zhenzhen/muse-spark-open", "minimax/minimax-m3", "minimax/minimax-m3.1-flash",
     "qwen/qwen4-35b-a3b", "minimax/minimax-m4",
-    "zhenzhen/g6.3-astra-lowprice", "zhenzhen/g6.3-astra", "zhenzhen/muse-ember-1.1",
-    DECISION_MODEL, "zhenzhen/inkling-2-small", "zhenzhen/solar-mini-4.5", "tencent/hy4",
-    "zhenzhen/muse-ember", "zhenzhen/nemotron-3.5-super-vl", "zhenzhen/ergo-1.0",
-    "zhenzhen/nemotron-3-ultra", "glm/glm-5.4",
+    *DEC15_MODELS,
+    "deepseek/deepseek-v4.1-flash-1214",
 ]
 TEXT_ONLY = {"glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
              "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra"}

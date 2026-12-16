@@ -9,7 +9,26 @@ def preview(workflow, source, pos):
     workflow.connect(source, 0, node, "source")
 
 
+def deepseek_1214():
+    model = "deepseek/deepseek-v4.1-flash-1214"
+    for vision in (False, True):
+        workflow = Workflow()
+        prompt = ("请用一句中文描述图片中主体的颜色、物品名称和把手的位置。" if vision else
+                  "一支摄制组上午拍摄了17个镜头，下午又拍了25个。一共拍了几个镜头？只回复数字。")
+        node = workflow.generate("Seedance_LLM_API", {"model": model, "prompt": prompt, "stream": vision},
+                                 title="DeepSeek V4.1 Flash 1214 · " + ("流式识图" if vision else "文本对话"))
+        node["size"] = [560, 720]
+        if vision:
+            workflow.config["pos"] = [40, 400]
+            source = workflow.load("IMAGE", 40, "选择要分析的图片", "discount_mug_start.png")
+            workflow.connect(source, 0, node, "image1")
+        preview(workflow, node, (1100, 80))
+        suffix = "-vision-stream" if vision else ""
+        workflow.write(f"llm-deepseek-v4.1-flash-1214{suffix}.json")
+
+
 def main():
+    deepseek_1214()
     for mode in ("text", "vision", "stream", "history"):
         w = Workflow()
         prompt = "Write a concise cinematic video prompt for a quiet lakeside sunrise." if mode != "vision" else "Describe the subject, colors and composition of the image in Chinese."

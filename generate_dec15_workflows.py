@@ -79,7 +79,7 @@ def main():
         w.connect(node,i,saver,"audio")
     w.write("suno-v6.1-generation.json")
 
-    for model in llm.MODELS[-12:]:
+    for model in llm.DEC15_MODELS:
         w=Workflow()
         args={"model":model, "prompt":"What is 2 + 2? Reply with only the number.",
               "max_tokens":768,"stream":model.endswith("-lowprice")}

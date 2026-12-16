@@ -48,6 +48,11 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.28（2026-12-16）
+
+- 在 `Seedance LLM API` 的模型列表中新增 DeepSeek V4.1 Flash 1214，保留原有 46 个型号的顺序和默认值。
+- 新增[文本对话](examples/llm-deepseek-v4.1-flash-1214.json)和[流式识图](examples/llm-deepseek-v4.1-flash-1214-vision-stream.json)工作流。修复追加模型后，旧示例生成器可能漏掉先前型号的问题。
+
 ## v0.28.27（2026-12-16）
 
 - **[妙手视频镜头切分](examples/comfyui-miaoshou-segment-video.json)**：接入单条 MP4/MOV（最长 120 秒），将 `clips` 连接到「保存视频」，按原顺序逐段保存无声 MP4。可同时获取各段网址、本地路径与片段数。并发接收时，每路保留该任务的全部片段。
@@ -226,6 +231,8 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - 786 项离线回归、57 项整合包 Python 专项测试、13 组前端回归和 29 个前端脚本语法检查通过。22 个素材节点系列、122 个普通/并发型号配置通过实际画布逐张展开至上限、旧隐藏数据恢复、缩放和保存重载；NB 与 Tripo 另通过鼠标拖线连接前三张。五份四视图示例和四份 LLM 示例已验证排队、预览、Fixed 缓存及错误跳过；此次素材接口修复未创建 API 生成任务。
 
 ### Seedance LLM API
+
+DeepSeek V4.1 Flash 1214：在原节点的 `model` 中选择 `deepseek/deepseek-v4.1-flash-1214`。示例：[文本对话](examples/llm-deepseek-v4.1-flash-1214.json) · [流式识图](examples/llm-deepseek-v4.1-flash-1214-vision-stream.json)。识图时可在「加载图像」中选择自己的图片。
 
 1. 添加 `Seedance API Config`，填写平价小屋的 API Key，连接新 LLM 节点的 `api_config`。
 2. 点击 `Refresh LLM Models` 按当前 Key 刷新聊天模型；该按钮不参与工作流参数序列化。刷新失败不切换渠道，也不擅自更换已选型号。

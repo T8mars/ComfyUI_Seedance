@@ -28,6 +28,11 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.28 - 2026-12-16
+
+- Added DeepSeek V4.1 Flash 1214 to `Seedance LLM API`, preserving the order and default of all 46 existing models.
+- Added [text chat](examples/llm-deepseek-v4.1-flash-1214.json) and [streaming image analysis](examples/llm-deepseek-v4.1-flash-1214-vision-stream.json) workflows. The previous example generator no longer drops earlier models when the catalog grows.
+
 ## v0.28.27 - 2026-12-16
 
 - **[Miaoshou shot splitting](examples/comfyui-miaoshou-segment-video.json)**: connect one MP4/MOV up to 120 seconds. Connect `clips` to Save Video to save all silent MP4 clips in source order. The node also returns URLs, local paths and a clip count. Each concurrent video slot carries all clips from its own job.
@@ -205,6 +210,8 @@ Actual tests: all three domestic Flash modes, global Flash Multi, Wuxi, 10020 an
 - All 786 offline tests, 57 bundled-Python focused tests, thirteen frontend regressions and 29 frontend syntax checks passed. Actual canvas checks covered 22 reference-node families and 122 serial/concurrent model profiles, including progressive expansion to capacity, legacy hidden-state recovery, resizing and save/reload. Physical mouse connections verified the first three images for NB and Tripo. Five four-view and four LLM examples also passed queue/preview/caching/error checks; no generation task was created for this reference-slot fix.
 
 ### Seedance LLM API
+
+Select `deepseek/deepseek-v4.1-flash-1214` in the existing LLM node. Examples: [text chat](examples/llm-deepseek-v4.1-flash-1214.json) and [streaming image analysis](examples/llm-deepseek-v4.1-flash-1214-vision-stream.json). For image analysis, select a picture in Load Image.
 
 Connect this package's `Seedance API Config`, then use `Refresh LLM Models` to refresh chat models for the current key. Refresh never switches channels or silently replaces the selected model. Set `prompt` or connect a text node; vision-capable models accept one image per local socket, subject to their API limits.
 

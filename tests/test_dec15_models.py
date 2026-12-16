@@ -30,7 +30,8 @@ class Dec15ContractTests(unittest.TestCase):
             self.assertEqual(concurrent.INPUT_TYPES(),cls.INPUT_TYPES())
             self.assertFalse(hasattr(concurrent,"VALIDATE_INPUTS"))
         self.assertEqual(registry["Suno_Music"].INPUT_TYPES()["required"]["version"][1]["default"],"v6")
-        self.assertEqual(len(llm.MODELS[-12:]),12)
+        self.assertEqual(len(llm.DEC15_MODELS), 12)
+        self.assertTrue(set(llm.DEC15_MODELS).issubset(llm.MODELS))
 
     def test_pix_explicit_and_auto_modes(self):
         body,refs=m.pix_request({"image1":SMALL},strict=True)
@@ -117,7 +118,7 @@ class Dec15ContractTests(unittest.TestCase):
         self.assertIsInstance(llm.payload({"model":"zhenzhen/g6.3-astra","prompt":"look","image1":SMALL})["messages"][-1]["content"],list)
 
     def test_examples_are_credential_free_and_jev_choice_is_parseable(self):
-        models=llm.MODELS[-12:]
+        models = llm.DEC15_MODELS
         names=[f"llm-{name.replace('/','-')}.json" for name in models]
         names.extend([m+f".json" for m in m.KLING])
         names.extend(["pixverse-v7-text.json","pixverse-v7-frame.json","pixverse-v7-reference.json",
