@@ -51,6 +51,7 @@ from .core.client import (
     extract_image_urls,
     extract_midjourney_results,
     extract_music_results,
+    suno_download_artifacts,
     extract_region_edit_url,
     extract_legacy_video_url,
     extract_minimax_h3_v2_video_url,
@@ -863,7 +864,8 @@ MUREKA_BGM_MODELS = ["mureka-v8-bgm", "mureka-v9-bgm"]
 WHISPER_TRANSCRIPTION_MODEL = "whisper-1"
 WHISPER_RESPONSE_FORMATS = ["json", "verbose_json", "srt", "text", "vtt"]
 
-SUNO_V6_VERSIONS = ["v6", "v6-wild", "v6-mini", "v6.1"]
+SUNO_DOWNLOAD_FORMATS = ["mp3", "m4a", "wav", "mp3+m4a", "mp3+wav", "m4a+wav", "mp3+m4a+wav"]
+SUNO_V6_VERSIONS = ["v6", "v6-wild", "v6-mini", "v6.1", "v6.1-wild"]
 SUNO_VERSIONS = SUNO_V6_VERSIONS + [
     "v3.5", "v4", "v4.5", "v4.5+", "v4.5-all", "v5", "v5.5",
 ]
@@ -1276,6 +1278,16 @@ SUNO_ACTION_SPECS: Dict[str, Dict[str, Any]] = {
         "allowed_fields": ("task_id", "audio_index", "prompt", "version"),
         "allowed_versions": tuple(SUNO_V6_VERSIONS + ["v5.5"]),
         "default_version": "v5.5",
+        "result_family": "audio",
+    },
+    "suno-download": {
+        "action": "download",
+        "sync": False,
+        "reference_type": "task_audio",
+        "required_fields": ("task_id", "formats"),
+        "allowed_fields": ("task_id", "audio_index", "formats"),
+        "allowed_versions": (),
+        "default_version": None,
         "result_family": "audio",
     },
 }
@@ -9574,7 +9586,7 @@ class _ReferenceImageGeneration(SeedanceImageNodeBase):
         encoded = preview_models.encode_references(
             kwargs, self.MAX_REFERENCES,
             per_file=(10 if self.KIND == "flux" else 30 if self.KIND == "krea" else 50) * 1024 * 1024,
-            total=preview_models.MUSE_REFERENCE_BYTES if self.KIND == "muse_image" else None,
+            total=preview_models.MUSE_REFERENCE_BYTES if self.KIND in ("muse_image", "muse_image2") else None,
         )
         config = get_config(kwargs.get("api_config"))
         pbar = _make_progress_bar(100)
@@ -9938,6 +9950,19 @@ class HunyuanImage35Preview(_ReferenceImageGeneration):
             "negative_prompt": ("STRING", {"default": "", "multiline": True}),
             "seed": ("INT", {"default": 0, "min": 0, "max": 9007199254740991,
                               "tooltip": "0 selects a random API result | 0 表示上游随机"}),
+        }
+
+
+class MuseImage2(_ReferenceImageGeneration):
+    KIND = "muse_image2"
+    MAX_REFERENCES = 10
+
+    @classmethod
+    def controls(cls):
+        return {
+            "prompt": ("STRING", {"default": "", "multiline": True}),
+            "size": (preview_models.MUSE2_SIZES, {"default": "auto"}),
+            "resolution": (preview_models.MUSE2_RESOLUTIONS, {"default": "1K"}),
         }
 
 
@@ -10323,6 +10348,60 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
         video = download_video(url, logger_prefix=self._log_prefix)
         self._update_progress(pbar, 100)
         return self._make_success_result(video, url, task, final)
+
+
+class MuseVideo2(_LegacyReferenceVideo):
+    """Muse 2 video: optional first frame or ordered reference images."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "generation_type": (preview_models.MUSE2_MODES, {"default": "auto", "tooltip":
+                "auto: text or first frame + references; frame: one first frame; reference: 1–10 images. | 自动：文生或首帧加参考；frame：单首帧；reference：1–10 张参考图。"}),
+            "prompt": ("STRING", {"default": "", "multiline": True}),
+            "size": (preview_models.MUSE2_SIZES, {"default": "auto"}),
+            "duration": ("INT", {"default": 10, "min": 4, "max": 30, "step": 1}),
+        }, "optional": {
+            **{f"image{i}": ("IMAGE",) for i in range(1, 11)},
+            "api_config": ("SEEDANCE_CONFIG", {}),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        return preview_models.validate("muse_video2", kwargs, strict=strict)
+
+    @staticmethod
+    def prepare(kwargs):
+        body = preview_models.payload("muse_video2", kwargs, [])
+        refs = preview_models.encode_references(kwargs, 10, total=preview_models.MUSE_REFERENCE_BYTES)
+        return body, [("images", f"reference_{i}.png", "image/png", data) for i, data in refs]
+
+
+class VolcSubtitleErase(_LegacyReferenceVideo):
+    """Erase subtitles or all text from one uploaded clip."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "video1": ("VIDEO", {"tooltip": "MP4 / MOV / M4V / WEBM, ≤ 500 MB"}),
+            "mode": (ltx_flux31.VOLC_MODES, {"default": "standard"}),
+            "erase_type": (ltx_flux31.VOLC_TYPES, {"default": "subtitle", "tooltip": "subtitle: 只擦字幕；text: 擦除所有文字。"}),
+            "encode_mode": (ltx_flux31.VOLC_ENCODING, {"default": "size", "tooltip": "size: 文件更小；quality: 画质优先。"}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG", {}), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            ltx_flux31.volc_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _append_reference(self, body, field, url):
+        body["metadata"][field] = url  # video_url is scalar, unlike LTX.
+
+    prepare = staticmethod(ltx_flux31.volc_prepare)
 
 
 class MiaoshouSegmentVideo(_LegacyReferenceVideo):
@@ -15402,6 +15481,8 @@ class WhisperTranscription:
 class SunoMusic:
     """All documented Suno music actions through the dedicated /v1/music API."""
 
+    SEEDANCE_EXPLICIT_CACHE_ONLY_SEED = True
+
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
@@ -15611,6 +15692,12 @@ class SunoMusic:
             }
         )
 
+        # Keep the existing seed/control positions when loading pre-download workflows.
+        optional["seed"] = ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "step": 1})
+        optional["formats"] = (SUNO_DOWNLOAD_FORMATS, {
+            "default": "mp3",
+            "tooltip": "One track, one or more file formats. All files: result_paths. | 同一首歌可同时下载多种格式，全部路径见 result_paths。",
+        })
         return {
             "required": {
                 "operation": (
@@ -15988,6 +16075,12 @@ class SunoMusic:
                 payload["task_id"] = task_id
             payload["audio_index"] = int(kwargs.get("audio_index") or 1)
 
+        if operation == "suno-download":
+            formats = kwargs.get("formats", "mp3")
+            if formats not in SUNO_DOWNLOAD_FORMATS:
+                raise SeedanceAPIError("Choose MP3, M4A, WAV or a download combination")
+            payload["formats"] = formats.split("+")
+
         if spec["reference_type"] == "mashup":
             task_ids = [
                 self._text(kwargs.get("task_id")),
@@ -16275,9 +16368,12 @@ class SunoMusic:
 
         final_response = submit_response
         if submitted_task_id:
+            poll_config = config
+            if operation == "suno-download":
+                poll_config = dict(config, poll_interval=2, max_poll_time=60)
             final_response = poll_music_task(
                 submitted_task_id,
-                config,
+                poll_config,
                 on_progress=lambda progress: self._update_progress(
                     pbar, 20 + progress / 100.0 * 65
                 ),
@@ -16297,6 +16393,8 @@ class SunoMusic:
         video = None
         result_paths: List[str] = []
         artifacts = extracted.get("artifacts") or []
+        if operation == "suno-download":
+            artifacts = suno_download_artifacts(extracted["result"], payload["formats"])
         artifact_count = max(1, len(artifacts))
 
         download_warnings: List[Dict[str, Any]] = []
@@ -16308,18 +16406,16 @@ class SunoMusic:
             path = ""
             try:
                 if kind == "audio":
-                    fallback_format = (
-                        "wav"
-                        if urlparse(url).path.lower().endswith(".wav")
-                        else "mp3"
-                    )
+                    extension = urlparse(url).path.lower().rsplit(".", 1)[-1]
+                    fallback_format = artifact.get("format") or (extension if extension in ("wav", "m4a") else "mp3")
                     audio, path = download_audio(
                         url,
                         output_format=fallback_format,
                         sample_rate=44100,
                         logger_prefix=self._log_prefix,
                     )
-                    audio_objects.append(audio)
+                    if len(audio_objects) < 2:
+                        audio_objects.append(audio)
                 elif kind == "video" and video is None:
                     video, path = download_video_with_path(
                         url, logger_prefix=self._log_prefix
@@ -16343,6 +16439,8 @@ class SunoMusic:
                     )
                 successful_downloads += 1
             except Exception as error:
+                if operation == "suno-download" and index <= 2:
+                    audio_objects.append(None)  # Keep later formats in their original slots.
                 warning = {
                     "artifact_index": index,
                     "kind": kind,
@@ -18669,6 +18767,9 @@ NODE_CLASS_MAPPINGS = {
     "Flux_3_Image": Flux3Image,
     "Flux_3_Image_Variants": Flux3ImageVariants,
     "HY_Image_3_5_Preview": HunyuanImage35Preview,
+    "Muse_Image_2": MuseImage2,
+    "Muse_Video_2": MuseVideo2,
+    "Volc_Subtitle_Erase": VolcSubtitleErase,
     "Muse_Image": MuseImage,
     "Zhenzhen_Image_G26": ZhenzhenImageG26,
     "Z_Image_T2I": ZImageT2I,
@@ -18898,6 +18999,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Flux_3_Image": "FLUX 3 Image 图像生成/编辑",
     "Flux_3_Image_Variants": "FLUX 3 Image / Klein 文生图与编辑（4 合 1）",
     "HY_Image_3_5_Preview": "HY Image 3.5 Preview 图像生成/编辑",
+    "Muse_Image_2": "Muse Image 2 图像生成/编辑",
+    "Muse_Video_2": "Muse Video 2 文生/首帧/参考生视频",
+    "Volc_Subtitle_Erase": "Volc 视频字幕擦除",
     "Muse_Image": "Muse Image 图像生成/合成",
     "Zhenzhen_Image_G26": "Zhenzhen Image G 2.6 图像 / GIF",
     "Z_Image_T2I": "Z-image 文生图",
@@ -18956,7 +19060,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Minimax_Audio": "MiniMax 音乐/语音/声音克隆（4 合 1）",
     "Mureka_BGM": "Mureka BGM 背景音乐（2 合 1）",
     "Whisper_Transcription": "Whisper 1 语音转写",
-    "Suno_Music": "Suno 音乐生成与处理（34 合 1）",
+    "Suno_Music": "Suno 音乐生成与处理（35 合 1）",
     "Flow_Music": "Flow Music 音乐生成与处理（9 合 1）",
     "Midjourney_Multi_Action": "Midjourney 图像与视频（16 合 1）",
 }

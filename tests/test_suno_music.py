@@ -47,6 +47,7 @@ EXPECTED_OPERATIONS = [
     "suno-add-vocals",
     "suno-add-instrumental",
     "suno-add-stem",
+    "suno-download",
 ]
 
 EXPECTED_REQUIRED = {
@@ -65,6 +66,7 @@ EXPECTED_REQUIRED = {
     "suno-create-voice": ("audio_url",),
     "suno-stems": ("task_id",),
     "suno-stems-all": ("task_id",),
+    "suno-download": ("task_id", "formats"),
     "suno-wav": ("task_id",),
     "suno-generate-mp4": ("task_id",),
     "suno-concat": ("task_id",),
@@ -124,7 +126,7 @@ def base_kwargs():
 class SunoActionSpecTests(unittest.TestCase):
     def test_operation_catalog_matches_documented_registry(self):
         self.assertEqual(nodes.SUNO_OPERATIONS, EXPECTED_OPERATIONS)
-        self.assertEqual(len(nodes.SUNO_ACTION_SPECS), 34)
+        self.assertEqual(len(nodes.SUNO_ACTION_SPECS), 35)
 
     def test_paths_are_explicit_and_kebab_case(self):
         for operation in EXPECTED_OPERATIONS:
@@ -174,14 +176,14 @@ class SunoActionSpecTests(unittest.TestCase):
                 "skip_error",
             ],
         )
-        self.assertEqual(optional_names[-1], "seed")
+        self.assertEqual(optional_names[-2:], ["seed", "formats"])
         self.assertIn("audio24", optional_names)
         self.assertIn("custom_model_id", optional_names)
 
     def test_every_operation_has_a_matching_example_workflow(self):
         workflow_paths = sorted((PLUGIN_ROOT / "examples").glob("suno-*.json"))
-        self.assertEqual(len(workflow_paths), 35)
-        supplemental = {"suno-v6.1-generation.json"}
+        self.assertEqual(len(workflow_paths), 38)
+        supplemental = {"suno-v6.1-generation.json", "suno-v6.1-wild-generation.json"}
         covered = set()
         for workflow_path in workflow_paths:
             expected = "suno-generation" if workflow_path.name in supplemental else next(

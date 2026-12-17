@@ -17,15 +17,15 @@ vm.runInContext(fs.readFileSync(new URL("../web/js/preview_muse_flux_ui.js", imp
     .replace(/^import[\s\S]*?;\r?\n/gm, ""), context);
 function flush() { for (const [key, callback] of [...frames]) { frames.delete(key); callback(); } }
 
-for (const base of ["HY_Image_3_5_Preview", "Muse_Image", "Muse_Video", "Flux_3_Image_Variants"]) {
+for (const base of ["HY_Image_3_5_Preview", "Muse_Image", "Muse_Video", "Muse_Image_2", "Muse_Video_2", "Flux_3_Image_Variants"]) {
     for (const name of [base, `SeedanceConcurrent_${base}_Submit`]) {
         class Node {
             constructor() {
-                this.widgets = ["model", "size", "resolution", "width", "height", "grounding", "safety_tolerance", "steps", "output_format", "seed"].map((name) => ({
+                this.widgets = ["model", "size", "resolution", "width", "height", "grounding", "safety_tolerance", "steps", "output_format", "generation_type", "seed"].map((name) => ({
                     name, value: name === "model" ? "flux-3-image-t2i" : name === "size" ? "auto" : "preserve",
                     type: "combo", options: {}, computeSize: () => [460, 20], callback() {},
                 }));
-                const maximum = base.startsWith("HY") ? 5 : base.startsWith("Flux") ? 10 : 9;
+                const maximum = base.startsWith("HY") ? 5 : base.startsWith("Flux") || base.endsWith("_2") ? 10 : 9;
                 this.inputs = [...Array.from({ length: maximum }, (_, i) => ({ name: `image${i + 1}`, link: null })),
                     { name: "api_config", link: null }];
             }
@@ -51,6 +51,23 @@ for (const base of ["HY_Image_3_5_Preview", "Muse_Image", "Muse_Video", "Flux_3_
             assert.equal(widget("seed").value, "preserve");
         } else {
             assert.ok(!node.inputs[0].hidden && node.inputs[1].hidden);
+            if (base.endsWith("_2")) {
+                if (base === "Muse_Video_2") change("generation_type", "reference");
+                for (let i = 0; i < 10; ++i) {
+                    assert.ok(!node.inputs[i].hidden);
+                    node.inputs[i].link = i + 1;
+                    node.onConnectionsChange(); flush();
+                }
+                if (base === "Muse_Video_2") {
+                    change("generation_type", "frame");
+                    assert.ok(!node.inputs[9].hidden);
+                    node.inputs[9].link = null;
+                    node.onConnectionsChange(); flush();
+                    assert.ok(node.inputs[9].hidden);
+                    change("generation_type", "auto");
+                    assert.ok(!node.inputs[9].hidden);
+                }
+            }
             if (base.startsWith("HY")) {
                 assert.ok(hidden("width") && hidden("height"));
                 change("size", "custom");

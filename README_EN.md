@@ -28,6 +28,14 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.29 - 2026-12-18
+
+### Suno V6.1 Wild, Muse 2 and subtitle removal
+
+- **Suno**: Select `suno-generation` → `v6.1-wild` to [generate music](examples/suno-v6.1-wild-generation.json). Use `suno-download` with a [completed track](examples/suno-download-existing.json) or [connect both nodes](examples/suno-download-linked.json). Set the source task ID from the same account and a one-based track index. Select any combination of MP3, M4A and WAV in `formats`. Original files are saved in the output directory; `result_paths` lists them in order. The first two formats also have audio outputs. Legacy `suno-wav` remains available.
+- **Muse Image 2**: [text](examples/zhenzhen-image-muse2-text.json) or [edit](examples/zhenzhen-image-muse2-edit.json), with 1K, 2K and 4MP options. **Muse Video 2**: [text](examples/zhenzhen-video-muse2-text.json), [first frame](examples/zhenzhen-video-muse2-frame.json) or [references](examples/zhenzhen-video-muse2-reference.json), 4–30 seconds at 720p with audio. Both nodes progressively reveal up to ten image inputs (11 MiB total as PNG). In video mode, `auto` anchors the first image; `reference` does not.
+- **Volc subtitle erase**: [standard](examples/volc-subtitle-erase-standard.json) or [high precision](examples/volc-subtitle-erase-high-precision.json). Connect one MP4, MOV, M4V or WEBM up to 500 MB. Only high precision offers subtitle versus all-text removal and size versus quality preferences. All three new nodes support concurrent submission.
+
 ## v0.28.28 - 2026-12-16
 
 - Added DeepSeek V4.1 Flash 1214 to `Seedance LLM API`, preserving the order and default of all 46 existing models.
@@ -493,7 +501,7 @@ The full historical changelog remains in the [Chinese README](README.md).
 - MiniMax music, speech, and voice clone
 - Mureka BGM
 - Whisper 1 transcription
-- Suno 34-action music workflows, including V6 custom models and direct audio cover/extend
+- Suno 35-action music workflows, including V6 custom models and direct audio cover/extend
 - Flow Music multi-action workflows
 
 ## Node Catalog
@@ -573,7 +581,7 @@ All nodes appear under the `Seedance` category. The table uses stable node regis
 | `Minimax_Audio` | MiniMax music, speech, and voice clone |
 | `Mureka_BGM` | Mureka background music generation |
 | `Whisper_Transcription` | Whisper transcription |
-| `Suno_Music` | 34 Suno actions, including custom-model creation and V6 upload cover/extend |
+| `Suno_Music` | 35 Suno actions, including custom-model creation and V6 upload cover/extend |
 | `Flow_Music` | Flow Music multi-action node |
 | `Midjourney_Multi_Action` | Midjourney image and video operations |
 
@@ -814,7 +822,7 @@ Model and operation selectors update the node UI automatically:
 ### Suno V6 Actions
 
 - `suno-create-model` accepts 6-24 local audio inputs or public audio URLs and exposes the completed `model_id` as a connectable output.
-- `suno-upload-cover` and `suno-upload-extend` accept one local audio input or public URL and support `v6`, `v6-wild`, and `v6-mini`.
+- `suno-upload-cover` and `suno-upload-extend` accept one local audio input or public URL and support `v6`, `v6.1`, `v6.1-wild`, `v6-wild`, and `v6-mini`.
 - The node omits `version` when `custom_model_id` is connected and rejects the documented `custom_model_id`/`persona_id` conflict before submission.
 - V6 controls include mode-specific prompt fields, style weights, target duration, variety, Max mode, and MP3/M4A/WAV output selection.
 - Three matching example workflows keep the API key and all runtime values empty.

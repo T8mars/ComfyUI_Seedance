@@ -2130,7 +2130,7 @@ def _guess_audio_extension(url: str, content_type: str, fallback_format: str) ->
     fallback = str(fallback_format or "").strip().lower()
     if fallback == "ogg_opus":
         return "ogg"
-    if fallback in {"wav", "mp3", "pcm", "ogg"}:
+    if fallback in {"wav", "mp3", "m4a", "pcm", "ogg"}:
         return fallback
 
     content_type = str(content_type or "").lower()
@@ -2144,7 +2144,7 @@ def _guess_audio_extension(url: str, content_type: str, fallback_format: str) ->
         return "pcm"
 
     ext = os.path.splitext(urlparse(url).path)[1].lstrip(".").lower()
-    if ext in {"wav", "mp3", "pcm", "ogg"}:
+    if ext in {"wav", "mp3", "m4a", "pcm", "ogg"}:
         return ext
     return "wav"
 
@@ -2698,6 +2698,25 @@ def _collect_music_string_values(value: Any, key_name: str) -> List[str]:
 
     visit(value)
     return values
+
+
+def suno_download_artifacts(result, formats):
+    """Use only files[]; wavUrl is a legacy alias, not another download."""
+    files = result.get("files") if isinstance(result, dict) else None
+    if not isinstance(files, list):
+        raise SeedanceAPIError("Missing Suno download result.files")
+    urls = {}
+    for item in files:
+        if not isinstance(item, dict):
+            continue
+        fmt = str(item.get("format") or "").strip().lower()
+        url = str(item.get("url") or "").strip()
+        if fmt in formats and url.startswith(("https://", "http://")):
+            urls[fmt] = url
+    missing = [fmt for fmt in formats if fmt not in urls]
+    if missing:
+        raise SeedanceAPIError("Missing Suno download files: " + ", ".join(missing))
+    return [{"url": urls[fmt], "kind": "audio", "format": fmt} for fmt in formats]
 
 
 def extract_music_results(final_response: Dict[str, Any]) -> Dict[str, Any]:

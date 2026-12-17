@@ -6,6 +6,8 @@ const cases = [
     ["image_models_26_ui.js", "Zhenzhen_Image_G26", { image: 16 }, ["zhenzhen-image-g-v2.6-lowprice", "zhenzhen-image-g-v2.6-flare", "zhenzhen-image-g-v2.6-sunburst"]],
     ["image_models_26_ui.js", "Krea_V3_Image", { image: 8 }, ["krea-v3-i2i", "krea-v3-t2i"]],
     ["preview_muse_flux_ui.js", "HY_Image_3_5_Preview", { image: 5 }, ["zhenzhen-image-hy-v3.5-preview"]],
+    ["preview_muse_flux_ui.js", "Muse_Image_2", { image: 10 }, ["zhenzhen-image-muse2"]],
+    ["preview_muse_flux_ui.js", "Muse_Video_2", { image: 10 }, ["zhenzhen-video-muse2"]],
     ["preview_muse_flux_ui.js", "Muse_Image", { image: 9 }, ["zhenzhen-image-muse"]],
     ["preview_muse_flux_ui.js", "Muse_Video", { image: 9 }, ["zhenzhen-video-muse"]],
     ["preview_muse_flux_ui.js", "Flux_3_Image_Variants", { image: 10 }, ["flux-3-image-i2i", "flux-3-image-klein-i2i", "flux-3-image-t2i", "flux-3-image-klein-t2i"]],

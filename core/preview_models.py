@@ -10,6 +10,9 @@ MUSE_VIDEO_MODEL = "zhenzhen-video-muse"
 HY_SIZES = ["auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "custom"]
 HY_RESOLUTIONS = ["1K", "2K", "4K"]
 MUSE_SIZES = ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]
+MUSE2_SIZES = MUSE_SIZES + ["21:9"]
+MUSE2_RESOLUTIONS = ["1K", "2K", "4MP"]
+MUSE2_MODES = ["auto", "frame", "reference"]
 MUSE_REFERENCE_BYTES = 11 * 1024 * 1024
 
 
@@ -40,6 +43,12 @@ def encode_references(kwargs, maximum, per_file=50 * 1024 * 1024, total=None):
     return encoded
 
 
+def reference_limit(kind):
+    if kind in ("muse_image2", "muse_video2"):
+        return 10
+    return 5 if kind == "hy" else 9
+
+
 def validate(kind, kwargs, strict=False):
     prompt = kwargs.get("prompt")
     if prompt is not None and not isinstance(prompt, str):
@@ -47,10 +56,26 @@ def validate(kind, kwargs, strict=False):
     if strict and not (prompt or "").strip():
         return "A non-empty prompt is required | 必须填写提示词"
     try:
-        references(kwargs, 5 if kind == "hy" else 9)
+        refs = references(kwargs, reference_limit(kind))
     except SeedanceAPIError as exc:
         return str(exc)
     size = kwargs.get("size", "auto")
+    if kind in ("muse_image2", "muse_video2"):
+        if size not in MUSE2_SIZES:
+            return "Unsupported Muse 2 aspect ratio"
+        if kind == "muse_image2":
+            return True if kwargs.get("resolution", "1K") in MUSE2_RESOLUTIONS else "Choose 1K, 2K or 4MP"
+        duration = kwargs.get("duration", 10)
+        if type(duration) is not int or not 4 <= duration <= 30:
+            return "Muse 2 duration must be 4–30 whole seconds"
+        mode = kwargs.get("generation_type", "auto")
+        if mode not in MUSE2_MODES:
+            return "Unsupported Muse 2 generation_type"
+        if strict and mode == "frame" and len(refs) != 1:
+            return "Muse 2 frame mode requires exactly one image | 首帧模式仅接一张图"
+        if strict and mode == "reference" and not refs:
+            return "Muse 2 reference mode requires 1–10 images | 参考模式需要 1–10 张图"
+        return True
     if size not in (HY_SIZES if kind == "hy" else MUSE_SIZES):
         return "Unsupported size | 不支持的画幅"
     if kind != "hy":
@@ -79,10 +104,11 @@ def payload(kind, kwargs, images):
     valid = validate(kind, kwargs, strict=True)
     if valid is not True:
         raise SeedanceAPIError(valid)
-    maximum = 5 if kind == "hy" else 9
+    maximum = reference_limit(kind)
     if len(images) > maximum:
         raise SeedanceAPIError(f"At most {maximum} reference images are supported")
-    model = {"hy": HY_MODEL, "muse_image": MUSE_IMAGE_MODEL, "muse_video": MUSE_VIDEO_MODEL}[kind]
+    model = {"hy": HY_MODEL, "muse_image": MUSE_IMAGE_MODEL, "muse_video": MUSE_VIDEO_MODEL,
+             "muse_image2": "zhenzhen-image-muse2", "muse_video2": "zhenzhen-video-muse2"}[kind]
     result = {"model": model, "prompt": kwargs["prompt"].strip(), "n": 1}
     if kind == "hy":
         result["resolution"] = kwargs.get("resolution", "1K").upper()
@@ -95,7 +121,12 @@ def payload(kind, kwargs, images):
             result["negative_prompt"] = kwargs["negative_prompt"].strip()
     else:
         result["size"] = kwargs.get("size", "auto")
-        if kind == "muse_video":
+        if kind == "muse_image2":
+            result["resolution"] = kwargs.get("resolution", "1K")
+        elif kind == "muse_video2":
+            result.update(duration=kwargs.get("duration", 10), resolution="720p", audio=True,
+                          generation_type=kwargs.get("generation_type", "auto"))
+        elif kind == "muse_video":
             result.update(duration=10, resolution="720p", audio=True)
     if images:
         result["images"] = list(images)

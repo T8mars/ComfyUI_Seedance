@@ -21,7 +21,7 @@ const MODEL_AUDIO_FIELDS = Array.from({ length: 24 }, (_, index) => {
     const slot = index + 1;
     return [`audio${slot}`, `audio_url${slot}`];
 }).flat();
-const V6_VERSIONS = ["v6", "v6-wild", "v6-mini", "v6.1"];
+const V6_VERSIONS = ["v6", "v6-wild", "v6-mini", "v6.1", "v6.1-wild"];
 const ALL_VERSIONS = [
     ...V6_VERSIONS,
     "v3.5",
@@ -67,6 +67,7 @@ const ACTION_FIELDS = {
     "suno-create-voice": ["audio1", "audio_url1"],
     "suno-stems": ["task_id", "audio_index"],
     "suno-stems-all": ["task_id", "audio_index"],
+    "suno-download": ["task_id", "audio_index", "formats"],
     "suno-wav": ["task_id", "audio_index"],
     "suno-generate-mp4": ["task_id", "audio_index"],
     "suno-concat": ["task_id", "audio_index"],

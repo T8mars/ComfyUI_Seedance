@@ -22,7 +22,7 @@ My favorite girl Go YounJung
 
 Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hailuo 2.3 / Hailuo H3 / Hailuo H3 Max / MiniMax-H3 / MiniMax H3 OW / Vidu Q3 / Zhenzhen Video G / Animate 动作迁移系列视频生成、混元 3D v3.1 文生/多视图图生 3D、MiniMax H3 Context IR 视频提示词增强、FlashVSR / VOSR2 / Zhenzhen Upscaler 视频超分、VOSR2 4K 图片超分、Seedream / Dola Seedream / Qwen Image 3.0 / Qwen Image Global 2.1 / Zhenzhen Image G v2.5 / G / GK / Nano Banana / Midjourney 图片生成、GK v2 智能分割与区域编辑、Seedream / Dola Seedream 图层拆分、Midjourney 图生视频、Qwen3 TTS / MiniMax / Mureka / Doubao 音频生成、Whisper 语音转写以及 Suno / Flow Music 音乐 API 的 ComfyUI 节点插件，默认接入 [api.seedance.nz](https://api.seedance.nz)。
 
-本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 34 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
+本插件提供视频、图片、音频、语音转写、Suno / Flow Music 与 Midjourney 工作流。Suno 使用一个 35 合 1 节点完成音乐生成、自定义模型训练、V6 公网音频翻唱/续写、歌词、素材导入、参考生成、混合、分轨、导出、编辑和分析；Flow Music 使用一个 9 合 1 节点完成生成、歌词、上传、续写、替换、改编、分轨、音频导出和音乐视频；Midjourney 使用一个 16 合 1 节点完成生成、融合、描述、编辑、放大、变体、扩图、局部重绘和图生视频；本地参考素材会自动上传到 API，不需要额外准备图床或外链。
 
 ## Nano Banana 3
 
@@ -47,6 +47,14 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.0 Discount**：[文生](examples/seedance-2.0-discount-t2v.json)、[首尾帧](examples/seedance-2.0-discount-i2v.json)、[多模态（示例用单张参考图）](examples/seedance-2.0-discount-multi.json)。480p/720p、4–15 秒。多模态最多 9 图、3 视频、3 音频，合计最多 12 项；参考视频累计最多 15 秒。
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
+
+## v0.28.29（2026-12-18）
+
+### Suno V6.1 Wild、Muse 2 与视频字幕擦除
+
+- **Suno**：原节点选择 `suno-generation` → `v6.1-wild` 生成音乐（[试听两首](examples/suno-v6.1-wild-generation.json)）。已有歌曲可直接[下载原文件](examples/suno-download-existing.json)：选 `suno-download`，填同账号已完成的源任务 `task_id`，`audio_index` 从 1 开始。也可[连接生成与下载](examples/suno-download-linked.json)。`formats` 可一次选择 MP3、M4A、WAV 的任意组合，全部原文件自动保存到输出目录；`result_paths` 按选择顺序列出路径，前两种格式还提供音频输出。旧 `suno-wav` 保留。
+- **Muse Image 2**：[文生图](examples/zhenzhen-image-muse2-text.json) / [参考图编辑](examples/zhenzhen-image-muse2-edit.json)，支持 1K、2K、4MP。**Muse Video 2**：[文生视频](examples/zhenzhen-video-muse2-text.json) / [单首帧](examples/zhenzhen-video-muse2-frame.json) / [参考生视频](examples/zhenzhen-video-muse2-reference.json)，输出 4–30 秒 720p 有声视频。图像和视频均可依次接入最多 10 张参考图，编码为 PNG 后合计不超过 11 MiB。视频 `auto` 把第一张作为首帧，`reference` 不固定首帧。
+- **Volc 视频字幕擦除**：[标准](examples/volc-subtitle-erase-standard.json) / [高精度](examples/volc-subtitle-erase-high-precision.json)。输入一个不超过 500 MB 的 MP4、MOV、M4V 或 WEBM。仅高精度可选擦除字幕或全部文字、文件大小或画质优先。上述三个新增节点均有并发提交版。
 
 ## v0.28.28（2026-12-16）
 
@@ -830,7 +838,7 @@ Motion Video 是素材输入的例外：只使用持久公网图片 URL，不会
 - 支持 Qwen Image Global 2.1 文生图与最多 10 图参考编辑
 - 支持 Doubao Seed Audio 1.0 异步音频生成
 - 支持 Whisper 1 同步语音转写
-- 支持 Suno 34 项音乐生成、自定义模型、V6 公网音频翻唱/续写、引用、编辑、分轨、导出与分析操作
+- 支持 Suno 35 项音乐生成、自定义模型、V6 公网音频翻唱/续写、引用、编辑、分轨、导出与分析操作
 - 支持 Flow Music 9 项音乐生成、歌词、上传、续写、替换、改编、分轨、下载和视频渲染操作
 - 支持 Midjourney 16 项图片生成、编辑、二次操作、局部重绘和图生视频
 - 支持图片 30 路、视频 10 路独立并发提交与按槽位接收，原节点仍可单独运行
@@ -838,7 +846,7 @@ Motion Video 是素材输入的例外：只使用持久公网图片 URL，不会
 - 除 `Seedance API Config` 外，插件节点底部统一提供“获取平价版APIKEY”按钮
 - 内置 18 个 Seedance 2.0 模型变体
 - 接入 6 个 Seedance 2.5 Standard 模型，并提供独立六合一节点
-- 接入 3 个 HappyHorse 1.1 视频模型、1 个 Wan 2.7 Spicy 视频模型、8 个 Wan 3.0 标准版/Prime 视频模型、21 个 Kling 视频/编辑模型、6 个 Hailuo 2.3 视频模型、6 个 Hailuo H3 视频模型、4 个 Hailuo H3 Max / Max Turbo 视频模型、1 个 MiniMax-H3 V2 多模态视频模型、8 个 FLUX 3 Video 模型、3 个 MiniMax H3 Context IR 提示词增强模型、8 个 MiniMax H3 OW 视频模型、15 个 Vidu Q3 模型、1 个 FlashVSR 视频超分模型、1 个 VOSR2 图片超分模型、1 个 VOSR2 视频超分模型、1 个 Zhenzhen Upscaler 视频超分模型、5 个 Zhenzhen Video 模型、2 个 Dola Seedream 图片模型、8 个 Qwen Image 3.0 图片模型、13 个 Zhenzhen Image G / GK / NB 图片模型、1 个 Doubao Seed Audio 模型、1 个 Whisper 转写模型、34 项 Suno 操作和 9 项 Flow Music 操作
+- 接入 3 个 HappyHorse 1.1 视频模型、1 个 Wan 2.7 Spicy 视频模型、8 个 Wan 3.0 标准版/Prime 视频模型、21 个 Kling 视频/编辑模型、6 个 Hailuo 2.3 视频模型、6 个 Hailuo H3 视频模型、4 个 Hailuo H3 Max / Max Turbo 视频模型、1 个 MiniMax-H3 V2 多模态视频模型、8 个 FLUX 3 Video 模型、3 个 MiniMax H3 Context IR 提示词增强模型、8 个 MiniMax H3 OW 视频模型、15 个 Vidu Q3 模型、1 个 FlashVSR 视频超分模型、1 个 VOSR2 图片超分模型、1 个 VOSR2 视频超分模型、1 个 Zhenzhen Upscaler 视频超分模型、5 个 Zhenzhen Video 模型、2 个 Dola Seedream 图片模型、8 个 Qwen Image 3.0 图片模型、13 个 Zhenzhen Image G / GK / NB 图片模型、1 个 Doubao Seed Audio 模型、1 个 Whisper 转写模型、35 项 Suno 操作和 9 项 Flow Music 操作
 - 支持国内线路和 `global` 海外线路
 - 支持 `standard`、`fast`、`mini` 三档模型
 - 自动上传 IMAGE、VIDEO、AUDIO 参考素材
@@ -919,7 +927,7 @@ Motion Video 是素材输入的例外：只使用持久公网图片 URL，不会
 | `Doubao Seed Audio 1.0 音频生成` | 异步音频生成，使用 `/v1/audio/generations` | `prompt`、可选音色 ID / 参考图 / 最多 3 段参考音频 |
 | `Doubao 音色克隆 / Seed ICL 2.0 语音合成` | 训练音色和使用已训练音色朗读 | 本地/网址样本、试听文本、`speaker`、合成音频参数 |
 | `Whisper 1 语音转写` | 同步语音转写，使用 `/v1/audio/transcriptions` | `audio`、`response_format` |
-| `Suno 音乐生成与处理（34 合 1）` | 音乐生成、自定义模型、V6 公网音频翻唱/续写、混合、编辑、分轨、导出与分析 | `operation` 和当前操作动态显示的输入 |
+| `Suno 音乐生成与处理（35 合 1）` | 音乐生成、自定义模型、V6 公网音频翻唱/续写、混合、编辑、分轨、导出与分析 | `operation` 和当前操作动态显示的输入 |
 | `Flow Music 音乐生成与处理（9 合 1）` | 音乐生成、歌词、上传、续写、替换、改编、分轨、音频导出和视频渲染 | `operation` 和当前操作动态显示的输入 |
 | `Midjourney 图像与视频（16 合 1）` | 图片生成、融合、描述、编辑、二次操作、局部重绘和图生视频 | `operation` 和当前操作动态显示的输入 |
 | `并发提交｜...` | 使用对应原节点的完整参数异步提交图片或视频任务 | 与对应原节点相同 |
@@ -1173,7 +1181,7 @@ Zhenzhen Image Nano Banana 图片生成或编辑：
 
 Suno 音乐生成与处理：
 
-1. 添加 `Suno 音乐生成与处理（34 合 1）`，选择 `operation`。
+1. 添加 `Suno 音乐生成与处理（35 合 1）`，选择 `operation`。
 2. 音乐生成、歌词、音效和风格标签操作直接填写当前显示的文本字段。
 3. 素材导入、创建音色和参考生成可连接本地 `AUDIO` 或填写公网音频 URL；导入源音频至少 6 秒。
 4. 续写、翻唱、编辑、分轨和导出可把前一个 Suno 节点的 `task_id` 直接连接过来；翻唱、双曲混合、采样和三项添加动作还需填写 `prompt`，双曲混合连接两个任务。
@@ -1243,7 +1251,7 @@ Midjourney 图片与视频：
 - `examples/seed-audio-1.0音频生成（识别图片人物）.json`
 - `examples/seed-audio-1.0音频生成（语音克隆）.json`
 - `examples/whisper-1语音转写.json`
-- `examples/suno-*.json`（34 份，每个 operation 一份）
+- `examples/suno-*.json`（38 份，覆盖全部 35 个 operation）
 - `examples/midjourney-*.json`（19 份，覆盖全部 16 个 operation 和 3 个常用变体）
 - `examples/vidu-q3文生视频.json`
 - `examples/vidu-q3图生视频.json`
@@ -2179,10 +2187,11 @@ Suno 音乐节点参数：
 
 | 参数 | 说明 |
 | --- | --- |
-| `operation` | 34 项官方操作；选择后动态显示相关控件 |
+| `operation` | 35 项官方操作；选择后动态显示相关控件 |
 | `prompt` | 音乐生成、歌词、音效、翻唱、双曲混合、采样和三项添加动作使用；支持前置字符串节点 |
-| `version` | 新 V6 操作支持 `v6`、`v6-wild`、`v6-mini`；使用 `custom_model_id` 时自动省略 |
+| `version` | 新 V6 操作支持 `v6`、`v6.1`、`v6.1-wild`、`v6-wild`、`v6-mini`；使用 `custom_model_id` 时自动省略 |
 | `custom` / `instrumental` / `title` / `style` / `vocal_gender` | 音乐生成专用设置 |
+| `formats` | 仅用于 `suno-download`，可单选或组合下载 MP3、M4A、WAV |
 | `task_id` / `task_id_2` / `audio_index` | 引用前置 Suno 任务；`audio_index` 从 1 开始 |
 | `audio1` ... `audio24` | 本地音频；创建自定义模型使用 6 到 24 段，其他单音频操作只使用第 1 槽，参考生成最多使用 4 槽 |
 | `audio_url1` ... `audio_url24` | 公网音频 URL，不能与同槽本地音频同时使用；本地素材会自动上传 |

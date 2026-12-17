@@ -93,7 +93,7 @@ class Dec15ContractTests(unittest.TestCase):
         for key,spec in nodes.SUNO_ACTION_SPECS.items():
             if spec["allowed_versions"]:
                 self.assertIn("v6.1",spec["allowed_versions"],key)
-            self.assertNotIn("v6.1-wild",spec["allowed_versions"],key)
+                self.assertIn("v6.1-wild",spec["allowed_versions"],key)
         obj=registry["Suno_Music"]()
         self.assertEqual(obj._build_payload("suno-generation",[],version="v6.1",prompt="Music")["version"],"v6.1")
 

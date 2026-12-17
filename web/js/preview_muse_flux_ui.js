@@ -2,7 +2,8 @@ import { app } from "../../../scripts/app.js";
 import { originalSeedanceNodeName } from "./concurrent_node_ui.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
-const NAMES = new Set(["HY_Image_3_5_Preview", "Muse_Image", "Muse_Video", "Flux_3_Image_Variants"]);
+const NAMES = new Set(["HY_Image_3_5_Preview", "Muse_Image", "Muse_Video", "Muse_Image_2", "Muse_Video_2",
+    "Volc_Subtitle_Erase", "Flux_3_Image_Variants"]);
 const INSTALLED = Symbol("seedancePreviewMuseFluxInstalled");
 
 function refresh(node) {
@@ -20,7 +21,16 @@ function refresh(node) {
         for (const name of ["width", "height"]) setSeedanceWidgetVisible(widget(name), custom);
         setSeedanceWidgetVisible(widget("resolution"), !custom);
     }
-    const maximum = name === "HY_Image_3_5_Preview" ? 5 : flux ? 10 : 9;
+    if (name === "Volc_Subtitle_Erase") {
+        const precise = widget("mode")?.value === "high_precision";
+        for (const field of ["erase_type", "encode_mode"]) {
+            setSeedanceWidgetVisible(widget(field), precise);
+            const input = node.inputs?.find((item) => item.name === field);
+            if (input) setSeedanceInputVisible(node, input, precise);
+        }
+    }
+    const frameOnly = name === "Muse_Video_2" && widget("generation_type")?.value === "frame";
+    const maximum = frameOnly ? 1 : Infinity; // The registered inputs already cap each model.
     let highest = 0;
     for (const input of node.inputs ?? []) {
         if (/^image\d+$/.test(input.name) && input.link != null) {
@@ -49,7 +59,7 @@ function install(node, name) {
     if (node[INSTALLED]) return;
     node[INSTALLED] = true;
     node.seedancePreviewName = name;
-    for (const name of ["model", "size"]) {
+    for (const name of ["model", "size", "generation_type", "mode"]) {
         const widget = node.widgets?.find((item) => item.name === name);
         if (!widget) continue;
         const previous = widget.callback;

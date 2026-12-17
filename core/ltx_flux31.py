@@ -37,6 +37,31 @@ def video_media(video, index):
     return ext, ("video_url", filename, mime or mimetypes.guess_type(filename)[0] or "video/mp4", data)
 
 
+VOLC_MODES = ["standard", "high_precision"]
+VOLC_TYPES = ["subtitle", "text"]
+VOLC_ENCODING = ["size", "quality"]
+VOLC_MAX_BYTES = 500_000_000
+
+
+def volc_request(kwargs, strict=False):
+    if strict and kwargs.get("video1") is None:
+        raise SeedanceAPIError("Volc subtitle erase requires one video")
+    slots(kwargs, "video", 1)
+    meta = {"mode": choice(kwargs, "mode", VOLC_MODES)}
+    if meta["mode"] == "high_precision":
+        meta["erase_type"] = choice(kwargs, "erase_type", VOLC_TYPES)
+        meta["encode_mode"] = choice(kwargs, "encode_mode", VOLC_ENCODING)
+    return {"model": "volc-subtitle-erase", "metadata": meta}
+
+
+def volc_prepare(kwargs):
+    body = volc_request(kwargs, strict=True)
+    ext, media = video_media(kwargs["video1"], 1)
+    if ext not in ("mp4", "mov", "m4v", "webm") or len(media[3]) > VOLC_MAX_BYTES:
+        raise SeedanceAPIError("Volc requires MP4, MOV, M4V or WEBM up to 500 MB")
+    return body, [media]
+
+
 def ltx_prepare(kwargs):
     body = ltx_request(kwargs, strict=True)
     ext, media = video_media(kwargs["video1"], 1)
