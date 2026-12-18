@@ -1,4 +1,7 @@
 const cases = [
+    ["seedance26_ui.js", "Seedance_2_6_Video", { image: 30, video: 10, audio: 10 },
+        ["flash", "standard", "global-standard"].flatMap(tier => ["t2v", "i2v", "multi"].map(mode => `seedance-2.6-${tier}-${mode}`))],
+    ["seedance26_ui.js", "Magi_2_Per_Task", { image: 10, video: 5, audio: 3 }, ["magi-2-per-task"]],
     ["seedance_api_key_link.js", "Seedance_2_5_Video", { image: 30, video: 10, audio: 10 }, ["seedance-2.5-standard-multi", "seedance-2.5-standard-i2v", "seedance-2.5-standard-t2v"]],
     ["wan30_model_ui.js", "Wan_3_0_Video", { image: 10, video: 5, audio: 5 }, ["wan-3.0-r2v", "wan-3.0-i2v"]],
     ["flux3_model_ui.js", "Flux_3_Video", { image: 10 }, ["flux-3-video-i2v", "flux-3-video-t2v", "flux-3-video-v2v", "flux-3-video-draft-enhance"]],
@@ -33,7 +36,7 @@ const cases = [
 
 function limitsFor(key, model, capacity, mode = "image") {
     const empty = Object.fromEntries(Object.keys(capacity).map((family) => [family, 0]));
-    if (key === "Seedance_2_5_Video") return model.endsWith("-multi") ? model.includes("-flash-") ? { image: 10, video: 5, audio: 5 } : capacity : { ...empty, image: model.endsWith("-i2v") ? 2 : 0 };
+    if (key === "Seedance_2_5_Video" || key === "Seedance_2_6_Video") return model.endsWith("-multi") ? model.includes("-flash-") ? { image: 10, video: 5, audio: 5 } : capacity : { ...empty, image: model.endsWith("-i2v") ? 2 : 0 };
     if (key === "Wan_3_0_Video") return model.endsWith("-r2v") ? capacity : { ...empty, image: 2 };
     if (key === "Flux_3_Video" || key === "Krea_V3_Image" || key === "Flux_3_Image_Variants" || key === "Seedream_5_5_Image") {
         return model.endsWith("-i2v") || model.endsWith("-i2i") ? capacity : empty;

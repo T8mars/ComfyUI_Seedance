@@ -83,6 +83,8 @@ PURE_VIDEO_NODE_KEYS = (
     "Vivix_W1_2_Video",
     "PixVerse_V6_Max_Video",
     "Magi_2_Video",
+    "Seedance_2_6_Video",
+    "Magi_2_Per_Task",
     "LTX_Subtitle_Watermark_Remove",
     "Flux_3_1_Video",
     "PixVerse_V7_Video",

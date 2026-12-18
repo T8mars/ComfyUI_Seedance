@@ -28,6 +28,16 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.30 - 2026-12-19
+
+### Seedance 2.6, MAGI-2 per task, StepAudio 3 and Gemini Decision
+
+- **Seedance 2.6**: one selector for Flash, Standard and Global Standard, each with [text](examples/seedance-2.6-flash-t2v.json), [first/last frames](examples/seedance-2.6-standard-i2v.json) and [multimodal](examples/seedance-2.6-standard-multi.json) modes. Choose 4–30 seconds. I2V follows the first frame. Connect each reference to reveal the next. Flash supports up to 10 images / 5 videos / 5 audio clips, Standard and Global support 30 / 10 / 10.
+- [Extend](examples/seedance-2.6-standard-multi-extend.json) and [Global edit](examples/seedance-2.6-global-standard-multi-edit.json) require video input and follow its aspect ratio. Only Global supports automatic duration, a model seed and last-frame data in the response. Other seeds control local caching. Global is unavailable in mainland China.
+- **MAGI-2 per task**: [text](examples/magi-2-per-task-text.json) or [references](examples/magi-2-per-task-reference.json) at 1080p. Use @Image1, @Video1 and @Audio1, up to 10 images / 5 videos / 3 audio clips. Images are not keyframes. Both video nodes have concurrent submit variants.
+- **StepAudio 3**: [TTS](examples/stepfun-stepaudio-3-tts.json) offers seven voices. Connect its AUDIO to [ASR Max](examples/stepfun-stepaudio-3-asr-max.json) to transcribe. [Gemini Decision](examples/zhenzhen-gm-decision-latest.json) takes state and questions JSON and returns all answers, the first choice and the raw response without using chat.
+- Choose the matching [example](examples/), enter your own API key and select local media in the loader nodes.
+
 ## v0.28.29 - 2026-12-18
 
 ### Suno V6.1 Wild, Muse 2 and subtitle removal

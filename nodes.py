@@ -80,7 +80,7 @@ from .core.client import (
 )
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
-from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount, dec15_models
+from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount, dec15_models, seedance26
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10653,6 +10653,72 @@ class HappyWanVideo(_LegacyReferenceVideo):
     prepare = staticmethod(happywan.prepare)
 
 
+class _ReferenceVideo26(_LegacyReferenceVideo):
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "Reference uploads must return public HTTPS URLs"
+    MAGI = False
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        models = [seedance26.MAGI] if cls.MAGI else seedance26.MODELS
+        limits = seedance26.MAGI_LIMITS if cls.MAGI else seedance26.LIMITS
+        required = {
+            "model": (models, {"default": models[0]}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "仅参考模式，使用 @Image1、@Video1、@Audio1，最多 15000 字符" if cls.MAGI else
+                "图生视频：image1 首帧、image2 尾帧；多模态可引用 @Image 1、@Video 1。"}),
+            "seconds": ("INT", {"default": 5, "min": 4, "max": 30}),
+            "resolution": (["1080p"] if cls.MAGI else seedance26.RESOLUTIONS,
+                           {"default": "1080p" if cls.MAGI else "720p"}),
+            "ratio": (seedance26.RATIOS if cls.MAGI else seedance26.RATIOS + ["adaptive"], {"default": "16:9"}),
+        }
+        if not cls.MAGI:
+            required.update({
+                "omni_reference_task_type": (seedance26.TASK_TYPES, {"default": "auto",
+                    "tooltip": "extend 续写、edit 编辑均需参考视频。edit 仅 Global，自动跟随比例和时长。"}),
+                "generate_audio": ("BOOLEAN", {"default": True}),
+                "auto_duration": ("BOOLEAN", {"default": False}),
+                "return_last_frame": ("BOOLEAN", {"default": False, "tooltip": "Global：尾帧信息见 response"}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 2147483647,
+                                 "tooltip": "仅 Global 发送模型种子，其他型号只用于本地缓存。"}),
+            })
+        return {"required": required, "optional": {
+            **{f"{family}{i}": (family.upper(),) for family, count in limits.items() for i in range(1, count + 1)},
+            "api_config": ("SEEDANCE_CONFIG",),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            # A linked model value is absent during ComfyUI's initial validation.
+            if not strict and "model" not in kwargs:
+                return True
+            seedance26.request(kwargs, strict=strict, magi=cls.MAGI)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def prepare(self, kwargs):
+        return seedance26.prepare(kwargs, magi=self.MAGI)
+
+
+class Seedance26Video(_ReferenceVideo26):
+    """Seedance 2.6 Flash, Standard and Global Standard."""
+
+    def _append_reference(self, body, field, url):
+        if not body["model"].endswith("-multi"):
+            return super()._append_reference(body, field, url)
+        # The API ignores top-level images when content is present. Keep every
+        # reference in one ordered content array, including the images.
+        kind = {"images": "image_url", "video_url": "video_url", "audio_urls": "audio_url"}[field]
+        body["metadata"].setdefault("content", []).append({"type": kind, kind: {"url": url}})
+
+
+class Magi2PerTask(_ReferenceVideo26):
+    MAGI = True
+
+
 class Magi2Video(_LegacyReferenceVideo):
     @classmethod
     def INPUT_TYPES(cls):
@@ -14523,7 +14589,7 @@ class DoubaoSeedAudio:
 # Qwen3 TTS
 # ---------------------------------------------------------------------------
 
-class Gemini25TTS:
+class _AsyncWavTTS:
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
@@ -14531,27 +14597,18 @@ class Gemini25TTS:
     RETURN_NAMES = ("audio", "audio_url", "audio_path", "task_id", "response")
 
     @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {
-            "model": (nov21_models.GEMINI_TTS, {"default": nov21_models.GEMINI_TTS[1]}),
-            "prompt": ("STRING", {"default": "", "multiline": True}),
-            "voice": (nov21_models.GEMINI_VOICES, {"default": "Kore"}),
-            "instructions": ("STRING", {"default": "", "multiline": True}),
-        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
-
-    @classmethod
     def VALIDATE_INPUTS(cls, strict=False, **kwargs):
         try:
-            nov21_models.gemini_tts(kwargs, strict)
+            cls.payload(kwargs, strict)
             return True
         except SeedanceAPIError as error:
             return str(error)
 
     def execute(self, skip_error=False, **kwargs):
         config = None
-        prefix = "Gemini_2_5_TTS"
+        prefix = self.PREFIX
         try:
-            body = nov21_models.gemini_tts(kwargs, strict=True)
+            body = self.payload(kwargs, strict=True)
             config = get_config(kwargs.get("api_config"))
             task = submit_audio_task(body, config, logger_prefix=prefix)
             pbar = _make_progress_bar(100)
@@ -14573,6 +14630,122 @@ class Gemini25TTS:
                 raise
             response = json.dumps({"error": llm.safe_error(error, config)}, ensure_ascii=False)
             return {"ui": {"text": [response]}, "result": (make_silent_audio(24000, 1.0), "", "", "", response)}
+
+
+class Gemini25TTS(_AsyncWavTTS):
+    PREFIX = "Gemini_2_5_TTS"
+    payload = staticmethod(nov21_models.gemini_tts)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": (nov21_models.GEMINI_TTS, {"default": nov21_models.GEMINI_TTS[1]}),
+            "prompt": ("STRING", {"default": "", "multiline": True}),
+            "voice": (nov21_models.GEMINI_VOICES, {"default": "Kore"}),
+            "instructions": ("STRING", {"default": "", "multiline": True}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+
+class StepAudio3TTS(_AsyncWavTTS):
+    MODEL = "stepfun/stepaudio-3-tts"
+    PREFIX = "StepAudio3_TTS"
+    VOICES = ["lively-girl", "livelybreezy-female", "elegantgentle-female", "magnetic-voiced-male",
+              "vibrant-youth", "soft-spoken-gentleman", "zixinnansheng"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": ([cls.MODEL], {"default": cls.MODEL}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "中文、英文或日文，最多 5000 字符"}),
+            "voice": (cls.VOICES, {"default": cls.VOICES[0]}),
+            "speed": ("FLOAT", {"default": 1.0, "min": 0.5, "max": 2.0, "step": 0.1}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def payload(cls, kwargs, strict=False):
+        speed = kwargs.get("speed", 1.0)
+        if type(speed) not in (float, int) or not 0.5 <= speed <= 2:
+            raise SeedanceAPIError("Speed must be between 0.5 and 2")
+        return {"model": nov21_models.choice(kwargs, "model", [cls.MODEL]),
+                "prompt": nov21_models.text(kwargs, "prompt", 5000, required=strict),
+                "metadata": {"voice": nov21_models.choice(kwargs, "voice", cls.VOICES), "speed": speed}}
+
+
+class StepAudio3ASRMax:
+    MODEL = "stepfun/stepaudio-3-asr-max"
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("text", "response")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"model": ([cls.MODEL], {"default": cls.MODEL}), "audio": ("AUDIO",)},
+                "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            model = nov21_models.choice(kwargs, "model", [self.MODEL])
+            wav = nov21_models.audio_bytes(kwargs.get("audio"))
+            config = get_config(kwargs.get("api_config"))
+            result = transcribe_audio(wav, "reference.wav", "audio/wav", model, "json", config, logger_prefix=model)
+        except Exception as exc:
+            if not skip_error:
+                raise
+            result = ("", json.dumps({"error": llm.safe_error(exc, config)}, ensure_ascii=False))
+        return {"ui": {"text": list(result)}, "result": result}
+
+
+class GMDecisionLatest:
+    MODEL = "zhenzhen/gm-decision-latest"
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("STRING", "STRING", "STRING")
+    RETURN_NAMES = ("answers_json", "first_choice", "response")
+    EXAMPLE = json.dumps({"team": {"type": "choice", "instructions": "Which team should handle this request?",
+                                  "criteria": {"delivery": "Orders and shipping", "support": "Technical support"}}},
+                         indent=2)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": ([cls.MODEL], {"default": cls.MODEL}),
+            "state": ("STRING", {"default": "", "multiline": True}),
+            "questions": ("STRING", {"default": cls.EXAMPLE, "multiline": True, "dynamicPrompts": False}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def payload(cls, kwargs):
+        return {"model": nov21_models.choice(kwargs, "model", [cls.MODEL]),
+                "state": nov21_models.text(kwargs, "state", required=True).strip(),
+                "questions": llm.decision_questions(kwargs.get("questions", cls.EXAMPLE))}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, **kwargs):
+        try:
+            if "questions" in kwargs:
+                llm.decision_questions(kwargs["questions"])
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            body = self.payload(kwargs)
+            config = get_config(kwargs.get("api_config"))
+            data = llm.complete_decision(config, body)
+            answers = data["answers"]
+            first = answers[next(iter(body["questions"]))]["choice"]
+            result = (json.dumps(answers, ensure_ascii=False), first, json.dumps(data, ensure_ascii=False))
+        except Exception as exc:
+            if not skip_error:
+                raise
+            result = ("", "", json.dumps({"error": llm.safe_error(exc, config)}, ensure_ascii=False))
+        return {"ui": {"text": [result[0] or result[2]]}, "result": result}
 
 
 class QwenAudio31TTS:
@@ -18699,6 +18872,11 @@ NODE_CLASS_MAPPINGS = {
     "Seed_Audio_1_5_Separation": SeedAudio15Separation,
     "Anima_Base_T2I": AnimaBaseT2I,
     "Magi_2_Video": Magi2Video,
+    "Seedance_2_6_Video": Seedance26Video,
+    "Magi_2_Per_Task": Magi2PerTask,
+    "StepAudio3_ASR_Max": StepAudio3ASRMax,
+    "StepAudio3_TTS": StepAudio3TTS,
+    "GM_Decision_Latest": GMDecisionLatest,
     "LTX_Subtitle_Watermark_Remove": LTXSubtitleWatermarkRemove,
     "Flux_3_1_Video": Flux31Video,
     "PixVerse_V7_Video": PixVerseV7Video,
@@ -18931,6 +19109,11 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Seed_Audio_1_5_Separation": "Seed Audio 1.5 音频分轨",
     "Anima_Base_T2I": "Anima Base 文生图",
     "Magi_2_Video": "MAGI-2 文生 / 首尾帧 / 参考生视频",
+    "Seedance_2_6_Video": "Seedance 2.6 文生 / 首尾帧 / 多模态视频",
+    "Magi_2_Per_Task": "MAGI-2 按次版 文生 / 参考生视频",
+    "StepAudio3_ASR_Max": "StepAudio 3 ASR Max 语音转写",
+    "StepAudio3_TTS": "StepAudio 3 TTS 语音合成",
+    "GM_Decision_Latest": "Gemini Decision Latest 结构化决策",
     "LTX_Subtitle_Watermark_Remove": "LTX 视频去字幕与水印",
     "Flux_3_1_Video": "FLUX 3.1 文生 / 首帧 / 参考生视频",
     "PixVerse_V7_Video": "PixVerse V7 · 文生 / 首帧 / 混合参考",

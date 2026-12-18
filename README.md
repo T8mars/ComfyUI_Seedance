@@ -48,6 +48,16 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.30（2026-12-19）
+
+### Seedance 2.6、MAGI-2 按次版、StepAudio 3 和 Gemini Decision
+
+- **Seedance 2.6**：单节点切换 Flash、标准版、Global 标准版的[文生视频](examples/seedance-2.6-flash-t2v.json)、[首尾帧](examples/seedance-2.6-standard-i2v.json)和[多模态](examples/seedance-2.6-standard-multi.json)。时长 4–30 秒，图生比例跟随首帧。多模态接上一路才显示下一路：Flash 最多 10 图 / 5 视频 / 5 音频，标准版和 Global 最多 30 / 10 / 10。
+- [续写](examples/seedance-2.6-standard-multi-extend.json)和 [Global 编辑](examples/seedance-2.6-global-standard-multi-edit.json)需要参考视频，自动跟随原比例。只有 Global 支持自动时长、模型种子和返回尾帧（见 response）；其他版本的种子只控制本地缓存。Global 不面向中国大陆提供服务。
+- **MAGI-2 按次版**：独立[纯文本](examples/magi-2-per-task-text.json)和[参考素材](examples/magi-2-per-task-reference.json)示例。固定 1080p，图片只作参考，不是首尾帧。最多 10 图 / 5 视频 / 3 音频；提示词可写 @Image1、@Video1、@Audio1。两个视频节点都有并发提交版。
+- **StepAudio 3**：[TTS](examples/stepfun-stepaudio-3-tts.json) 支持 7 种音色，可将 AUDIO 直接接入 [ASR Max](examples/stepfun-stepaudio-3-asr-max.json) 转写。[Gemini Decision](examples/zhenzhen-gm-decision-latest.json) 输入 state 和 questions JSON，输出完整决策、首题选项和原始响应，不走聊天接口。
+- [示例目录](examples/)中选择对应型号，填写自己的 API 密钥，并在加载节点选择本地素材。
+
 ## v0.28.29（2026-12-18）
 
 ### Suno V6.1 Wild、Muse 2 与视频字幕擦除

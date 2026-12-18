@@ -272,22 +272,32 @@ def read_stream(response, on_progress=None):
     return "".join(text), "".join(reasoning)
 
 
+def complete_decision(config, body, timeout=180):
+    check_origin(config)
+    check_cancelled()
+    label = "Jev" if body["model"] == DECISION_MODEL else "Gemini Decision"
+    with _session().post(BASE_URL+"/v1/decisions", headers=_headers(config["api_key"]), json=body,
+                         timeout=(8, timeout), allow_redirects=False) as response:
+        if response.status_code != 200:
+            raise SeedanceAPIError(f"{label} returned HTTP {response.status_code}; request was not replayed")
+        result = response.json()
+    answers = result.get("answers") if isinstance(result, dict) else None
+    if not isinstance(answers, dict) or any(
+            not isinstance(answers.get(name), dict) or not isinstance(answers[name].get("choice"), str)
+            or answers[name]["choice"] not in question["criteria"]
+            for name, question in body["questions"].items()):
+        raise SeedanceAPIError(f"{label} response is missing a valid choice")
+    check_cancelled()
+    return result
+
+
 def complete(config, kwargs, on_progress=None):
     check_origin(config)
     body = payload(kwargs)
     check_cancelled()
     if body["model"] == DECISION_MODEL:
-        with _session().post(BASE_URL+"/v1/decisions", headers=_headers(config["api_key"]), json=body,
-                             timeout=(8, kwargs.get("timeout", 180)), allow_redirects=False) as response:
-            if response.status_code != 200:
-                raise SeedanceAPIError(f"Jev returned HTTP {response.status_code}; request was not replayed")
-            result = response.json()
-        answers = result.get("answers") if isinstance(result,dict) else None
-        if not isinstance(answers,dict) or any(
-                not isinstance(answers.get(name),dict) or answers[name].get("choice") not in q["criteria"]
-                for name,q in body["questions"].items()):
-            raise SeedanceAPIError("Jev response is missing a valid choice")
-        check_cancelled()
+        result = complete_decision(config, body, kwargs.get("timeout", 180))
+        answers = result["answers"]
         return json.dumps(answers, ensure_ascii=False), "", "[]", json.dumps(result, ensure_ascii=False)
     response = _session().post(BASE_URL+"/v1/chat/completions", headers=_headers(config["api_key"]), json=body,
                                timeout=(8, kwargs.get("timeout", 180)), stream=body["stream"], allow_redirects=False)
