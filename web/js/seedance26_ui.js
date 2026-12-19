@@ -3,22 +3,24 @@ import { originalSeedanceNodeName } from "./concurrent_node_ui.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
 const SEEDANCE = "Seedance_2_6_Video";
+const LOWPRICE = "Seedance_2_6_LowPrice";
 const MAGI = "Magi_2_Per_Task";
 const MATERIAL = /^(image|video|audio)(\d+)$/;
 const pending = Symbol("seedance26Frame");
 const installed = Symbol("seedance26Installed");
 
-function refresh(node, magi) {
+function refresh(node, key) {
+    const magi = key === MAGI;
     const inputs = node.inputs ?? [];
     const widget = name => node.widgets?.find(w => w.name === name);
     const linked = name => inputs.some(s => s.name === name && s.link != null);
     // A converted model may resolve to any tier. Defer its limits to the server.
-    const unknown = !magi && linked("model");
+    const unknown = key === SEEDANCE && linked("model");
     const model = String(widget("model")?.value ?? "");
     const global = unknown || model.includes("-global-");
     const flash = !unknown && model.includes("-flash-");
     const frames = !unknown && model.endsWith("-i2v");
-    const multi = unknown || model.endsWith("-multi");
+    const multi = key === LOWPRICE || unknown || model.endsWith("-multi");
     const caps = magi ? { image: 10, video: 5, audio: 3 }
         : frames ? { image: 2, video: 0, audio: 0 }
         : !multi ? { image: 0, video: 0, audio: 0 }
@@ -37,7 +39,7 @@ function refresh(node, magi) {
             ? (index === "1" ? "image1 (首帧 / start)" : "image2 (尾帧 / end)") : input.name;
         setSeedanceInputVisible(node, input, index <= Math.min(caps[family], last[family] + 1));
     }
-    if (!magi) {
+    if (key === SEEDANCE) {
         const choices = (name, values) => {
             const w = widget(name);
             if (!w || linked(name)) return;
@@ -63,11 +65,11 @@ function refresh(node, magi) {
     resizeSeedanceNode(node, 480);
 }
 
-function schedule(node, magi) {
+function schedule(node, key) {
     if (node[pending] != null) cancelAnimationFrame(node[pending]);
     node[pending] = requestAnimationFrame(() => {
         node[pending] = null;
-        refresh(node, magi);
+        refresh(node, key);
     });
 }
 
@@ -75,25 +77,24 @@ app.registerExtension({
     name: "ComfyUI_Seedance.Seedance26AndMagiPerTask",
     async beforeRegisterNodeDef(nodeType, nodeData) {
         const key = originalSeedanceNodeName(nodeData.name);
-        if (![SEEDANCE, MAGI].includes(key)) return;
-        const magi = key === MAGI;
+        if (![SEEDANCE, MAGI, LOWPRICE].includes(key)) return;
         for (const hook of ["onNodeCreated", "onConfigure", "onAfterGraphConfigured", "onConnectionsChange"]) {
             const previous = nodeType.prototype[hook];
             nodeType.prototype[hook] = function (...args) {
                 const result = previous?.apply(this, args);
-                if (!magi && hook === "onNodeCreated" && !this[installed]) {
+                if (key === SEEDANCE && hook === "onNodeCreated" && !this[installed]) {
                     this[installed] = true;
                     for (const w of this.widgets ?? []) {
                         if (!["model", "omni_reference_task_type", "auto_duration"].includes(w.name)) continue;
                         const callback = w.callback;
                         w.callback = (...values) => {
                             const out = callback?.apply(w, values);
-                            schedule(this, magi);
+                            schedule(this, key);
                             return out;
                         };
                     }
                 }
-                schedule(this, magi);
+                schedule(this, key);
                 return result;
             };
         }

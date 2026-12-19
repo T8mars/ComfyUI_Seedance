@@ -10715,6 +10715,38 @@ class Seedance26Video(_ReferenceVideo26):
         body["metadata"].setdefault("content", []).append({"type": kind, kind: {"url": url}})
 
 
+class Seedance26LowPrice(_LegacyReferenceVideo):
+    """Text or ordered references. Each media family has its own duration budget."""
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "Reference uploads must return public HTTPS URLs"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": ([seedance26.LOWPRICE], {"default": seedance26.LOWPRICE}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "最多 15000 字符；图片仅作参考，不作为首尾帧。每段音视频 2–30 秒，视频、音频分别累计不超过 30 秒。"}),
+            "seconds": ("INT", {"default": 5, "min": 4, "max": 30}),
+            "resolution": (seedance26.LOWPRICE_RESOLUTIONS, {"default": "720p"}),
+            "ratio": (seedance26.RATIOS, {"default": "16:9"}),
+        }, "optional": {
+            **{f"{family}{i}": (family.upper(),) for family, count in seedance26.LIMITS.items()
+               for i in range(1, count + 1)},
+            "api_config": ("SEEDANCE_CONFIG",),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            seedance26.lowprice_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(seedance26.prepare_lowprice)
+
+
 class Magi2PerTask(_ReferenceVideo26):
     MAGI = True
 
@@ -12060,7 +12092,7 @@ class SeedanceLLMAPI:
             "model": (llm.MODELS, {"default": llm.MODELS[0]}),
             "system_prompt": ("STRING", {"default": "You are a helpful assistant.", "multiline": True}),
             "prompt": ("STRING", {"default": "", "multiline": True}),
-            "max_tokens": ("INT", {"default": 1024, "min": 1, "max": 32768, "tooltip": "Output budget including reasoning; the selected model's output limit still applies."}),
+            "max_tokens": ("INT", {"default": 1024, "min": 1, "max": 65536, "tooltip": "Output budget including reasoning; the selected model's output limit still applies."}),
             "stream": ("BOOLEAN", {"default": False}),
             "temperature_mode": (["api_default", "custom"], {"default": "api_default"}),
             "temperature": ("FLOAT", {"default": .6, "min": 0, "max": 2, "step": .05}),
@@ -12079,7 +12111,7 @@ class SeedanceLLMAPI:
     @classmethod
     def VALIDATE_INPUTS(cls, strict=False, **kwargs):
         try:
-            return llm.validate(kwargs, strict)
+            return llm.validate(kwargs, strict, model_pending="model" not in kwargs)
         except SeedanceAPIError as error:
             return str(error)
 
@@ -18655,14 +18687,16 @@ class _Dec06Image(SeedanceImageNodeBase):
     def INPUT_TYPES(cls):
         s = dec06_models
         required, optional = {}, {}
-        if cls.MODEL in (*s.ALPHA_LIMITS_MP, s.KANDINSKY):
+        if cls.MODEL in (*s.ALPHA_LIMITS_MP, *s.UPSCALERS):
             required["image1"] = ("IMAGE",)
-        if cls.MODEL not in (s.KANDINSKY, s.BEN3):
+        if cls.MODEL not in (*s.UPSCALERS, s.BEN3):
             required["prompt"] = ("STRING", {"default": "", "multiline": True})
         if cls.MODEL in (s.FLUX, s.RECRAFT):
             required["aspect_ratio"] = ((["api_default", *s.FLUX_RATIOS], {"default": "api_default"})
                                         if cls.MODEL == s.FLUX else (s.RECRAFT_RATIOS, {"default": "1:1"}))
-        if cls.MODEL == s.KANDINSKY:
+        if cls.MODEL == s.MOSS:
+            required["ratio"] = (s.MOSS_RATIOS, {"default": "3:4"})
+        if cls.MODEL in s.UPSCALERS:
             required["resolution"] = (["2k", "4k"], {"default": "2k"})
         if cls.MODEL == s.FLUX:
             required.update(resolution=(["api_default", *s.FLUX_RES], {"default": "api_default"}),
@@ -18732,6 +18766,14 @@ class BEN3BackgroundRemoval(_Dec06Image):
     ALPHA = True
     RETURN_TYPES = RMBG3BackgroundRemoval.RETURN_TYPES
     RETURN_NAMES = RMBG3BackgroundRemoval.RETURN_NAMES
+
+
+class ComfyUIMossPortrait(_Dec06Image):
+    MODEL = dec06_models.MOSS
+
+
+class ComfyUIWonder35(_Dec06Image):
+    MODEL = dec06_models.WONDER
 
 
 class KandinskyImageSR2(_Dec06Image):
@@ -18859,6 +18901,8 @@ NODE_CLASS_MAPPINGS = {
     "ComfyUI_BEN3_Background_Removal": BEN3BackgroundRemoval,
     "ComfyUI_RMBG3_Background_Removal": RMBG3BackgroundRemoval,
     "ComfyUI_FlashVSR_Plus_2K": FlashVSRPlus2K,
+    "ComfyUI_Moss_Portrait": ComfyUIMossPortrait,
+    "ComfyUI_Wonder_3_5": ComfyUIWonder35,
     "ComfyUI_Kandinsky_ImageSR_2": KandinskyImageSR2,
     "Vivix_W1_2_Video": VivixW12Video,
     "PixVerse_V6_Max_Video": PixVerseV6MaxVideo,
@@ -18873,6 +18917,7 @@ NODE_CLASS_MAPPINGS = {
     "Anima_Base_T2I": AnimaBaseT2I,
     "Magi_2_Video": Magi2Video,
     "Seedance_2_6_Video": Seedance26Video,
+    "Seedance_2_6_LowPrice": Seedance26LowPrice,
     "Magi_2_Per_Task": Magi2PerTask,
     "StepAudio3_ASR_Max": StepAudio3ASRMax,
     "StepAudio3_TTS": StepAudio3TTS,
@@ -19096,6 +19141,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ComfyUI_BEN3_Background_Removal": "ComfyUI BEN3 抠图 / 透明背景",
     "ComfyUI_RMBG3_Background_Removal": "ComfyUI RMBG 3.0 抠图 / 透明背景",
     "ComfyUI_FlashVSR_Plus_2K": "ComfyUI FlashVSR+ 视频放大 2K",
+    "ComfyUI_Moss_Portrait": "ComfyUI MOSS Portrait 人像生成",
+    "ComfyUI_Wonder_3_5": "ComfyUI Wonder 3.5 图片放大",
     "ComfyUI_Kandinsky_ImageSR_2": "ComfyUI Kandinsky ImageSR 2 图片放大",
     "Vivix_W1_2_Video": "Vivix W1.2 海外 · 文生 / 首尾帧 / 多模态",
     "PixVerse_V6_Max_Video": "PixVerse V6 Max · 国内 / 海外 · 文生 / 单图",
@@ -19109,6 +19156,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Seed_Audio_1_5_Separation": "Seed Audio 1.5 音频分轨",
     "Anima_Base_T2I": "Anima Base 文生图",
     "Magi_2_Video": "MAGI-2 文生 / 首尾帧 / 参考生视频",
+    "Seedance_2_6_LowPrice": "Seedance 2.6 LowPrice 文生 / 参考生视频",
     "Seedance_2_6_Video": "Seedance 2.6 文生 / 首尾帧 / 多模态视频",
     "Magi_2_Per_Task": "MAGI-2 按次版 文生 / 参考生视频",
     "StepAudio3_ASR_Max": "StepAudio 3 ASR Max 语音转写",

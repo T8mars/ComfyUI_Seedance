@@ -16,6 +16,10 @@ RELAY = "comfyui-relayvsr-x2"
 ALPHA_LIMITS_MP = {RMBG: 50, BEN3: 64}
 RELAY_DURATION_LIMITS = {(1920, 1080): {24: 26, 30: 21}, (1280, 720): {24: 60, 30: 48}}
 KANDINSKY = "comfyui-kandinsky-imagesr-2"
+MOSS = "comfyui-moss-portrait"
+MOSS_RATIOS = ["3:4", "1:1", "2:3", "3:2", "4:3", "9:16", "16:9", "21:9"]
+WONDER = "comfyui-wonder-3.5"
+UPSCALERS = (KANDINSKY, WONDER)
 FLUX = "flux-3.1-image"
 RECRAFT = "recraft-v2"
 MAI = "mai-transcribe-2.5"
@@ -45,8 +49,11 @@ def number(options, field, low, high, default):
 
 def image_request(kind, kwargs, strict=False):
     data = {"model": kind}
-    cap = 10 if kind == FLUX else 1 if kind in (*ALPHA_LIMITS_MP, KANDINSKY) else 0
+    cap = 10 if kind == FLUX else 1 if kind in (*ALPHA_LIMITS_MP, *UPSCALERS) else 0
     images = slots(kwargs, "image", cap)
+    if kind == MOSS:
+        data["prompt"] = text(kwargs, "prompt", 4000, required=strict).strip()
+        data["metadata"] = {"ratio": choice(kwargs, "ratio", MOSS_RATIOS)}
     if kind in (FLUX, RECRAFT):
         data["prompt"] = text(kwargs, "prompt", 10000, required=strict).strip()
     if kind == RECRAFT:
@@ -60,14 +67,14 @@ def image_request(kind, kwargs, strict=False):
         seed = number(kwargs, "seed", -1, 2**53 - 1, -1)
         if seed != -1:
             data["seed"] = seed
-    if kind in (*ALPHA_LIMITS_MP, KANDINSKY):
+    if kind in (*ALPHA_LIMITS_MP, *UPSCALERS):
         if strict and len(images) != 1:
             raise SeedanceAPIError("Connect exactly one image")
         if kind == RMBG:
             prompt = text(kwargs, "prompt", 300).strip()
             if prompt:
                 data["prompt"] = prompt
-        elif kind == KANDINSKY:
+        elif kind in UPSCALERS:
             data["metadata"] = {"resolution": choice(kwargs, "resolution", ["2k", "4k"])}
     return data, images
 
@@ -85,7 +92,13 @@ def encode_images(kind, images, body):
                 cap = {"2k": 2048, "4k": 4096}[body["metadata"]["resolution"]]
                 if max(height, width) >= cap:
                     raise SeedanceAPIError(f"Input long edge must be below {cap}px for the selected resolution")
-        data = image_bytes(image, f"image{index}")
+            if kind == WONDER:
+                if shape[0] != 1 or shape[-1] != 3:
+                    raise SeedanceAPIError("Wonder requires one RGB image without an alpha channel")
+                if (min(height, width) < 64 or max(height, width) > 8192 or height * width > 32_000_000
+                        or max(height, width) > 10 * min(height, width)):
+                    raise SeedanceAPIError("Wonder requires 64–8192 px per edge, at most 32 MP and 10:1")
+        data = image_bytes(image, f"image{index}", maximum=20 * 1024 * 1024 if kind == WONDER else None)
         result.append((index, data))
     return result
 

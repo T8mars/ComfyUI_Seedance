@@ -1,6 +1,7 @@
 const cases = [
     ["seedance26_ui.js", "Seedance_2_6_Video", { image: 30, video: 10, audio: 10 },
         ["flash", "standard", "global-standard"].flatMap(tier => ["t2v", "i2v", "multi"].map(mode => `seedance-2.6-${tier}-${mode}`))],
+    ["seedance26_ui.js", "Seedance_2_6_LowPrice", { image: 30, video: 10, audio: 10 }, ["seedance-2.6-lowprice"]],
     ["seedance26_ui.js", "Magi_2_Per_Task", { image: 10, video: 5, audio: 3 }, ["magi-2-per-task"]],
     ["seedance_api_key_link.js", "Seedance_2_5_Video", { image: 30, video: 10, audio: 10 }, ["seedance-2.5-standard-multi", "seedance-2.5-standard-i2v", "seedance-2.5-standard-t2v"]],
     ["wan30_model_ui.js", "Wan_3_0_Video", { image: 10, video: 5, audio: 5 }, ["wan-3.0-r2v", "wan-3.0-i2v"]],

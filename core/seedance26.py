@@ -10,6 +10,8 @@ from .nov21_models import audio_bytes, boolean, choice, image_bytes, text
 
 MODELS = [f"seedance-2.6-{tier}-{mode}" for tier in ("flash", "standard", "global-standard")
           for mode in ("t2v", "i2v", "multi")]
+LOWPRICE = "seedance-2.6-lowprice"
+LOWPRICE_RESOLUTIONS = ["720p", "1080p"]
 MAGI = "magi-2-per-task"
 LIMITS = {"image": 30, "video": 10, "audio": 10}
 FLASH_LIMITS = {"image": 10, "video": 5, "audio": 5}
@@ -68,14 +70,37 @@ def request(kwargs, strict=False, *, magi=False):
     return body, refs
 
 
+def lowprice_request(kwargs, strict=False):
+    """LowPrice accepts references, not i2v keyframes or Standard content blocks."""
+    model = choice(kwargs, "model", [LOWPRICE])
+    prompt = text(kwargs, "prompt", maximum=15000, required=strict).strip()
+    seconds = kwargs.get("seconds", 5)
+    if type(seconds) is not int or not 4 <= seconds <= 30:
+        raise SeedanceAPIError("seconds must be an integer from 4 to 30")
+    metadata = {"resolution": choice(kwargs, "resolution", LOWPRICE_RESOLUTIONS),
+                "ratio": choice(kwargs, "ratio", RATIOS)}
+    refs = {family: slots(kwargs, family, cap) for family, cap in LIMITS.items()}
+    return {"model": model, "prompt": prompt, "seconds": str(seconds), "metadata": metadata}, refs
+
+
+def prepare_lowprice(kwargs):
+    body, refs = lowprice_request(kwargs, strict=True)
+    return body, _encode_references(refs, check_duration=True, combined_limit=False)
+
+
 def prepare(kwargs, *, magi=False):
     body, refs = request(kwargs, strict=True, magi=magi)
+    return body, _encode_references(refs, check_duration=not magi,
+                                    combined_limit=not magi and "-flash-" not in body["model"])
+
+
+def _encode_references(refs, *, check_duration, combined_limit):
     media = [("images", f"image{i}.png", "image/png", image_bytes(value, f"image{i}"))
              for i, value in refs["image"]]
     durations = {"video": 0.0, "audio": 0.0}
     for i, value in refs["video"]:
         ext, item = video_media(value, i)
-        if not magi:
+        if check_duration:
             try:
                 length = probe_video(item[3], ext)["duration"]
             except Exception as exc:
@@ -84,12 +109,12 @@ def prepare(kwargs, *, magi=False):
         media.append(item)
     for i, value in refs["audio"]:
         wav = audio_bytes(value)
-        if not magi:
+        if check_duration:
             _add_duration(durations, "audio", value["waveform"].shape[-1] / value["sample_rate"])
         media.append(("audio_urls", f"audio{i}.wav", "audio/wav", wav))
-    if not magi and "-flash-" not in body["model"] and sum(durations.values()) > 30 + 1e-6:
+    if combined_limit and sum(durations.values()) > 30 + 1e-6:
         raise SeedanceAPIError("Standard reference video and audio together cannot exceed 30 seconds")
-    return body, media
+    return media
 
 
 def _add_duration(durations, family, length):

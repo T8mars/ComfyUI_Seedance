@@ -13,6 +13,12 @@ function refresh(node) {
     const linked = (node.inputs ?? []).some(input => input.name === "model" && input.link != null);
     const model = linked ? null : widget("model")?.value;
     const decision = model === DECISION;
+    const budget = widget("max_tokens");
+    if (budget?.options) {
+        const max = linked || model === "zhenzhen/gm-helium" ? 65536 : 32768;
+        budget.options.max = max;
+        if (budget.value > max) budget.value = max;
+    }
     setSeedanceWidgetVisible(widget("temperature"), !decision && widget("temperature_mode")?.value === "custom");
     setSeedanceWidgetVisible(widget("decision_questions"), decision || linked);
     for (const name of ["history", "system_prompt", "max_tokens", "stream", "temperature_mode"])

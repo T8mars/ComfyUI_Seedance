@@ -40,6 +40,7 @@ MODELS = [
     "qwen/qwen4-35b-a3b", "minimax/minimax-m4",
     *DEC15_MODELS,
     "deepseek/deepseek-v4.1-flash-1214",
+    "zhenzhen/gm-helium",
 ]
 TEXT_ONLY = {"glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
              "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra"}
@@ -129,7 +130,7 @@ def history(value):
     return messages
 
 
-def validate(kwargs, strict=False):
+def validate(kwargs, strict=False, *, model_pending=False):
     if kwargs.get("model") is not None and kwargs["model"] not in MODELS:
         raise SeedanceAPIError("Select a documented Seedance LLM")
     for name in ("prompt", "system_prompt", "history"):
@@ -145,7 +146,10 @@ def validate(kwargs, strict=False):
         questions = kwargs.get("decision_questions", "")
         if strict or questions:
             decision_questions(questions)
-    for name, low, high in (("max_tokens", 1, 32768), ("timeout", 10, 600)):
+    # Linked models may be unresolved before execution.
+    model = kwargs.get("model")
+    budget = 65536 if model == "zhenzhen/gm-helium" or (model_pending and not strict and model is None) else 32768
+    for name, low, high in (("max_tokens", 1, budget), ("timeout", 10, 600)):
         value = kwargs.get(name)
         if value is not None and (not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high):
             raise SeedanceAPIError(f"{name} must be an integer from {low} to {high}")

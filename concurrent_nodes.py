@@ -33,6 +33,8 @@ VIDEO_ENV_NAME = "SEEDANCE_VIDEO_CONCURRENCY"
 PURE_IMAGE_NODE_KEYS = (
     "ComfyUI_BEN3_Background_Removal",
     "ComfyUI_RMBG3_Background_Removal",
+    "ComfyUI_Moss_Portrait",
+    "ComfyUI_Wonder_3_5",
     "ComfyUI_Kandinsky_ImageSR_2",
     "Flux_3_1_Image",
     "Recraft_V2",
@@ -84,6 +86,7 @@ PURE_VIDEO_NODE_KEYS = (
     "PixVerse_V6_Max_Video",
     "Magi_2_Video",
     "Seedance_2_6_Video",
+    "Seedance_2_6_LowPrice",
     "Magi_2_Per_Task",
     "LTX_Subtitle_Watermark_Remove",
     "Flux_3_1_Video",
