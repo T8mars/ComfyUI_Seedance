@@ -48,6 +48,16 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.32（2026-12-21）
+
+### Muse Glimmer 1.5、Seedance 2.6 Flash 特价版与 Lyria 4
+
+- **Seedance LLM**：在原节点选择 `zhenzhen/muse-glimmer-1.5`，可用[文本对话](examples/llm-zhenzhen-muse-glimmer-1.5-text.json)或[流式识图](examples/llm-zhenzhen-muse-glimmer-1.5-vision.json)。该模型的 `max_tokens` 上限为 943718。
+- **Seedance 2.6 LowPrice**：普通节点和并发提交节点都可切换到 `seedance-2.6-flash-lowprice`，默认仍为原版。Flash 支持 4–30 秒、720p 或 1080p，最多 10 张图片、5 段视频、5 段音频。连接上一项后显示下一项，参考图不是首尾帧。示例：[文生视频](examples/seedance-2.6-flash-lowprice-text.json) · [图片参考](examples/seedance-2.6-flash-lowprice-image.json) · [图、视频和音频混合参考](examples/seedance-2.6-flash-lowprice-reference.json)。
+- **Lyria 4 音乐生成**：独立节点 `zhenzhen/lyria-4` 支持[文本生成音乐](examples/zhenzhen-lyria-4-text.json)或[器乐参考](examples/zhenzhen-lyria-4-reference.json)。参考可接入一个本地 `AUDIO`，或填写一个公开 HTTPS 链接，二选一。请使用 3–300 秒、无歌声和说话声的 MP3/WAV（上传上限 10 MiB）。节点保存原始 48 kHz 立体声 MP3，`audio` 可接试听，`audio_path` 返回本地路径。
+
+示例未填写密钥。导入后请填写 API 配置，含参考素材的示例可在加载节点中选择自己的文件。
+
 ## v0.28.31（2026-12-20）
 
 ### MOSS Portrait、Wonder 3.5、Seedance 2.6 LowPrice 和 GM Helium

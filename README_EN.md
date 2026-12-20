@@ -28,6 +28,16 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.32 - 2026-12-21
+
+### Muse Glimmer 1.5, Seedance 2.6 Flash LowPrice and Lyria 4
+
+- **Seedance LLM**: select `zhenzhen/muse-glimmer-1.5` in the existing node for [text chat](examples/llm-zhenzhen-muse-glimmer-1.5-text.json) or [streamed image analysis](examples/llm-zhenzhen-muse-glimmer-1.5-vision.json). This model supports up to 943718 output tokens.
+- **Seedance 2.6 LowPrice**: select `seedance-2.6-flash-lowprice` in either the regular or concurrent submit node. The original model remains the default. Flash supports 4–30 seconds at 720p or 1080p with up to 10 images, 5 videos and 5 audio clips. Connect each input to reveal the next. Images are references, not start or end frames. Examples: [text](examples/seedance-2.6-flash-lowprice-text.json) · [image reference](examples/seedance-2.6-flash-lowprice-image.json) · [mixed media](examples/seedance-2.6-flash-lowprice-reference.json).
+- **Lyria 4**: use the standalone `zhenzhen/lyria-4` node for [text to music](examples/zhenzhen-lyria-4-text.json) or [instrumental guidance](examples/zhenzhen-lyria-4-reference.json). Optionally supply one local `AUDIO` input or a public HTTPS URL, not both. Use a 3–300 second instrumental MP3/WAV with no singing or speech (10 MiB upload limit). The node saves the original 48 kHz stereo MP3. Connect `audio` to Preview Audio or read the local file path from `audio_path`.
+
+Examples leave the key blank. After importing, configure your API key and choose your own files in the media loaders.
+
 ## v0.28.31 - 2026-12-20
 
 ### MOSS Portrait, Wonder 3.5, Seedance 2.6 LowPrice and GM Helium

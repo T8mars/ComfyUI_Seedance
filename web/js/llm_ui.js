@@ -15,7 +15,8 @@ function refresh(node) {
     const decision = model === DECISION;
     const budget = widget("max_tokens");
     if (budget?.options) {
-        const max = linked || model === "zhenzhen/gm-helium" ? 65536 : 32768;
+        const max = linked || model === "zhenzhen/muse-glimmer-1.5" ? 943718
+            : model === "zhenzhen/gm-helium" ? 65536 : 32768;
         budget.options.max = max;
         if (budget.value > max) budget.value = max;
     }

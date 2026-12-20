@@ -10723,9 +10723,9 @@ class Seedance26LowPrice(_LegacyReferenceVideo):
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
-            "model": ([seedance26.LOWPRICE], {"default": seedance26.LOWPRICE}),
+            "model": (seedance26.LOWPRICE_MODELS, {"default": seedance26.LOWPRICE}),
             "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
-                "最多 15000 字符；图片仅作参考，不作为首尾帧。每段音视频 2–30 秒，视频、音频分别累计不超过 30 秒。"}),
+                "最多 15000 字符，不支持首尾帧。图/视频/音频上限：Flash 10/5/5，原版 30/10/10。原版每段音视频 2–30 秒，视频、音频分别累计不超过 30 秒。"}),
             "seconds": ("INT", {"default": 5, "min": 4, "max": 30}),
             "resolution": (seedance26.LOWPRICE_RESOLUTIONS, {"default": "720p"}),
             "ratio": (seedance26.RATIOS, {"default": "16:9"}),
@@ -12092,7 +12092,7 @@ class SeedanceLLMAPI:
             "model": (llm.MODELS, {"default": llm.MODELS[0]}),
             "system_prompt": ("STRING", {"default": "You are a helpful assistant.", "multiline": True}),
             "prompt": ("STRING", {"default": "", "multiline": True}),
-            "max_tokens": ("INT", {"default": 1024, "min": 1, "max": 65536, "tooltip": "Output budget including reasoning; the selected model's output limit still applies."}),
+            "max_tokens": ("INT", {"default": 1024, "min": 1, "max": llm.MAX_OUTPUT_TOKENS, "tooltip": "Output budget including reasoning; the selected model's output limit still applies."}),
             "stream": ("BOOLEAN", {"default": False}),
             "temperature_mode": (["api_default", "custom"], {"default": "api_default"}),
             "temperature": ("FLOAT", {"default": .6, "min": 0, "max": 2, "step": .05}),
@@ -14618,10 +14618,12 @@ class DoubaoSeedAudio:
 
 
 # ---------------------------------------------------------------------------
-# Qwen3 TTS
+# Asynchronous speech and music
 # ---------------------------------------------------------------------------
 
-class _AsyncWavTTS:
+class _AsyncAudioGeneration:
+    FORMAT = "wav"
+    SAMPLE_RATE = 24000
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
@@ -14636,12 +14638,16 @@ class _AsyncWavTTS:
         except SeedanceAPIError as error:
             return str(error)
 
+    def attach_reference(self, body, kwargs, config):
+        """Subclasses with local references upload only after validation and configuration."""
+
     def execute(self, skip_error=False, **kwargs):
         config = None
         prefix = self.PREFIX
         try:
             body = self.payload(kwargs, strict=True)
             config = get_config(kwargs.get("api_config"))
+            self.attach_reference(body, kwargs, config)
             task = submit_audio_task(body, config, logger_prefix=prefix)
             pbar = _make_progress_bar(100)
 
@@ -14653,7 +14659,7 @@ class _AsyncWavTTS:
             final = poll_audio_task(task, config, logger_prefix=prefix,
                                     on_progress=lambda value: progress(20 + value * .75))
             url = extract_audio_url(final)
-            audio, path = download_audio(url, output_format="wav", sample_rate=24000, logger_prefix=prefix)
+            audio, path = download_audio(url, output_format=self.FORMAT, sample_rate=self.SAMPLE_RATE, logger_prefix=prefix)
             progress(100)
             response = json.dumps(final, ensure_ascii=False, indent=2)
             return {"ui": {"text": [url, path, response]}, "result": (audio, url, path, task, response)}
@@ -14661,10 +14667,10 @@ class _AsyncWavTTS:
             if not skip_error:
                 raise
             response = json.dumps({"error": llm.safe_error(error, config)}, ensure_ascii=False)
-            return {"ui": {"text": [response]}, "result": (make_silent_audio(24000, 1.0), "", "", "", response)}
+            return {"ui": {"text": [response]}, "result": (make_silent_audio(self.SAMPLE_RATE, 1.0), "", "", "", response)}
 
 
-class Gemini25TTS(_AsyncWavTTS):
+class Gemini25TTS(_AsyncAudioGeneration):
     PREFIX = "Gemini_2_5_TTS"
     payload = staticmethod(nov21_models.gemini_tts)
 
@@ -14678,7 +14684,7 @@ class Gemini25TTS(_AsyncWavTTS):
         }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
 
 
-class StepAudio3TTS(_AsyncWavTTS):
+class StepAudio3TTS(_AsyncAudioGeneration):
     MODEL = "stepfun/stepaudio-3-tts"
     PREFIX = "StepAudio3_TTS"
     VOICES = ["lively-girl", "livelybreezy-female", "elegantgentle-female", "magnetic-voiced-male",
@@ -14701,6 +14707,64 @@ class StepAudio3TTS(_AsyncWavTTS):
         return {"model": nov21_models.choice(kwargs, "model", [cls.MODEL]),
                 "prompt": nov21_models.text(kwargs, "prompt", 5000, required=strict),
                 "metadata": {"voice": nov21_models.choice(kwargs, "voice", cls.VOICES), "speed": speed}}
+
+
+class Lyria4(_AsyncAudioGeneration):
+    MODEL = "zhenzhen/lyria-4"
+    PREFIX = "Lyria_4"
+    FORMAT = "mp3"
+    SAMPLE_RATE = 48000
+    MAX_BYTES = 10 * 1024 * 1024
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": ([cls.MODEL], {"default": cls.MODEL}),
+            "prompt": ("STRING", {"default": "", "multiline": True,
+                "tooltip": "最多 5000 字符，可描述曲风、乐器、节奏，写入歌词或指定纯音乐。"}),
+        }, "optional": {
+            "audio1": ("AUDIO", {"tooltip": "可选器乐参考，3–300 秒，不含歌声或说话声。与 audio_url 二选一。"}),
+            "audio_url": ("STRING", {"default": "", "tooltip": "可选公开 HTTPS 器乐参考，MP3 / WAV，最多 10 MiB。"}),
+            "api_config": ("SEEDANCE_CONFIG",),
+            "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def payload(cls, kwargs, strict=False):
+        body = {"model": nov21_models.choice(kwargs, "model", [cls.MODEL]),
+                "prompt": nov21_models.text(kwargs, "prompt", 5000, required=strict).strip()}
+        refs = h3_comfy.slots(kwargs, "audio", 1)
+        url = nov21_models.text(kwargs, "audio_url").strip()
+        if url:
+            if refs:
+                raise SeedanceAPIError("Use either audio1 or audio_url, not both")
+            if not nov21_models.public_url(url, https=True):
+                raise SeedanceAPIError("Lyria 4 requires a public HTTPS instrumental track URL")
+            body["metadata"] = {"audio_urls": [url]}
+        return body
+
+    def attach_reference(self, body, kwargs, config):
+        audio = kwargs.get("audio1")
+        if audio is None:
+            return
+        wave = audio.get("waveform") if isinstance(audio, dict) else None
+        rate = audio.get("sample_rate") if isinstance(audio, dict) else None
+        if (not isinstance(wave, torch.Tensor) or wave.ndim != 3 or wave.shape[0] != 1
+                or wave.shape[1] not in (1, 2) or type(rate) is not int or rate < 1
+                or not 3 * rate <= wave.shape[-1] <= 300 * rate or not torch.isfinite(wave).all()):
+            raise SeedanceAPIError("Lyria 4 requires one finite mono/stereo instrumental clip of 3–300 seconds")
+        # Prefer lossless upload. Longer stereo clips may exceed the limit as PCM.
+        data = audio_to_wav_bytes(audio) if wave.numel() * 2 < self.MAX_BYTES else None
+        filename, mime = "instrumental.wav", "audio/wav"
+        if data is None or len(data) > self.MAX_BYTES:
+            data = audio_to_mp3_bytes(audio)
+            filename, mime = "instrumental.mp3", "audio/mpeg"
+        if not data or len(data) > self.MAX_BYTES:
+            raise SeedanceAPIError("Encoded instrumental reference must be at most 10 MiB")
+        url = upload_media(data, filename, mime, config, logger_prefix=self.PREFIX)
+        if not nov21_models.public_url(url, https=True):
+            raise SeedanceAPIError("Lyria 4 reference upload must return a public HTTPS URL")
+        body["metadata"] = {"audio_urls": [url]}
 
 
 class StepAudio3ASRMax:
@@ -18921,6 +18985,7 @@ NODE_CLASS_MAPPINGS = {
     "Magi_2_Per_Task": Magi2PerTask,
     "StepAudio3_ASR_Max": StepAudio3ASRMax,
     "StepAudio3_TTS": StepAudio3TTS,
+    "Lyria_4": Lyria4,
     "GM_Decision_Latest": GMDecisionLatest,
     "LTX_Subtitle_Watermark_Remove": LTXSubtitleWatermarkRemove,
     "Flux_3_1_Video": Flux31Video,
@@ -19161,6 +19226,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Magi_2_Per_Task": "MAGI-2 按次版 文生 / 参考生视频",
     "StepAudio3_ASR_Max": "StepAudio 3 ASR Max 语音转写",
     "StepAudio3_TTS": "StepAudio 3 TTS 语音合成",
+    "Lyria_4": "Lyria 4 音乐生成",
     "GM_Decision_Latest": "Gemini Decision Latest 结构化决策",
     "LTX_Subtitle_Watermark_Remove": "LTX 视频去字幕与水印",
     "Flux_3_1_Video": "FLUX 3.1 文生 / 首帧 / 参考生视频",

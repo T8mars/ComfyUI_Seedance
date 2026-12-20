@@ -11,6 +11,8 @@ from .nov21_models import audio_bytes, boolean, choice, image_bytes, text
 MODELS = [f"seedance-2.6-{tier}-{mode}" for tier in ("flash", "standard", "global-standard")
           for mode in ("t2v", "i2v", "multi")]
 LOWPRICE = "seedance-2.6-lowprice"
+FLASH_LOWPRICE = "seedance-2.6-flash-lowprice"
+LOWPRICE_MODELS = [LOWPRICE, FLASH_LOWPRICE]
 LOWPRICE_RESOLUTIONS = ["720p", "1080p"]
 MAGI = "magi-2-per-task"
 LIMITS = {"image": 30, "video": 10, "audio": 10}
@@ -72,20 +74,22 @@ def request(kwargs, strict=False, *, magi=False):
 
 def lowprice_request(kwargs, strict=False):
     """LowPrice accepts references, not i2v keyframes or Standard content blocks."""
-    model = choice(kwargs, "model", [LOWPRICE])
+    model = choice(kwargs, "model", LOWPRICE_MODELS)
     prompt = text(kwargs, "prompt", maximum=15000, required=strict).strip()
     seconds = kwargs.get("seconds", 5)
     if type(seconds) is not int or not 4 <= seconds <= 30:
         raise SeedanceAPIError("seconds must be an integer from 4 to 30")
     metadata = {"resolution": choice(kwargs, "resolution", LOWPRICE_RESOLUTIONS),
                 "ratio": choice(kwargs, "ratio", RATIOS)}
-    refs = {family: slots(kwargs, family, cap) for family, cap in LIMITS.items()}
+    limits = FLASH_LIMITS if model == FLASH_LOWPRICE else LIMITS
+    refs = {family: slots(kwargs, family, cap) for family, cap in limits.items()}
     return {"model": model, "prompt": prompt, "seconds": str(seconds), "metadata": metadata}, refs
 
 
 def prepare_lowprice(kwargs):
     body, refs = lowprice_request(kwargs, strict=True)
-    return body, _encode_references(refs, check_duration=True, combined_limit=False)
+    # Only the original LowPrice contract specifies per-clip and per-family duration limits.
+    return body, _encode_references(refs, check_duration=body["model"] == LOWPRICE, combined_limit=False)
 
 
 def prepare(kwargs, *, magi=False):

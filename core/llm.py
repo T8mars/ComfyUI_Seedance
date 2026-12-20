@@ -41,7 +41,10 @@ MODELS = [
     *DEC15_MODELS,
     "deepseek/deepseek-v4.1-flash-1214",
     "zhenzhen/gm-helium",
+    "zhenzhen/muse-glimmer-1.5",
 ]
+OUTPUT_LIMITS = {"zhenzhen/gm-helium": 65536, "zhenzhen/muse-glimmer-1.5": 943718}
+MAX_OUTPUT_TOKENS = max(OUTPUT_LIMITS.values())
 TEXT_ONLY = {"glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
              "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra"}
 _catalog_cache = {}
@@ -148,7 +151,8 @@ def validate(kwargs, strict=False, *, model_pending=False):
             decision_questions(questions)
     # Linked models may be unresolved before execution.
     model = kwargs.get("model")
-    budget = 65536 if model == "zhenzhen/gm-helium" or (model_pending and not strict and model is None) else 32768
+    budget = (MAX_OUTPUT_TOKENS if model_pending and not strict and model is None
+              else OUTPUT_LIMITS.get(model, 32768))
     for name, low, high in (("max_tokens", 1, budget), ("timeout", 10, 600)):
         value = kwargs.get(name)
         if value is not None and (not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high):

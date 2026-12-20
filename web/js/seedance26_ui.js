@@ -15,7 +15,7 @@ function refresh(node, key) {
     const widget = name => node.widgets?.find(w => w.name === name);
     const linked = name => inputs.some(s => s.name === name && s.link != null);
     // A converted model may resolve to any tier. Defer its limits to the server.
-    const unknown = key === SEEDANCE && linked("model");
+    const unknown = !magi && linked("model");
     const model = String(widget("model")?.value ?? "");
     const global = unknown || model.includes("-global-");
     const flash = !unknown && model.includes("-flash-");
@@ -82,7 +82,7 @@ app.registerExtension({
             const previous = nodeType.prototype[hook];
             nodeType.prototype[hook] = function (...args) {
                 const result = previous?.apply(this, args);
-                if (key === SEEDANCE && hook === "onNodeCreated" && !this[installed]) {
+                if (key !== MAGI && hook === "onNodeCreated" && !this[installed]) {
                     this[installed] = true;
                     for (const w of this.widgets ?? []) {
                         if (!["model", "omni_reference_task_type", "auto_duration"].includes(w.name)) continue;
