@@ -171,6 +171,22 @@ class SpeechAndDecision(unittest.TestCase):
                 obj.execute(state="Help", questions="[]")
             self.assertEqual(session.post.call_count, 2)
 
+    def test_lowprice_example_parity(self):
+        modes = {"text": ("文生视频", set()), "image": ("图片参考", {"image1"}),
+                 "reference": ("多模态参考", {"image1", "video1", "audio1"})}
+        examples = ROOT / "examples"
+        for model in (spec.LOWPRICE, spec.FLASH_LOWPRICE):
+            self.assertEqual({p.name for p in examples.glob(model + "-*.json")},
+                             {f"{model}-{mode}.json" for mode in modes})
+            for mode, (title, refs) in modes.items():
+                with self.subTest(model=model, mode=mode):
+                    graph = json.loads((examples / f"{model}-{mode}.json").read_bytes())
+                    node, = [n for n in graph["nodes"] if n["type"] == "Seedance_2_6_LowPrice"]
+                    self.assertEqual(node["widgets_values"][0], model)
+                    self.assertEqual(node["title"].split(" · ")[-1], title)
+                    self.assertEqual({i["name"] for i in node["inputs"] if i["link"] is not None},
+                                     refs | {"api_config"})
+
     def test_workflows(self):
         keys = {"Seedance_2_6_Video", "Magi_2_Per_Task", "StepAudio3_ASR_Max", "StepAudio3_TTS", "GM_Decision_Latest"}
         found = []

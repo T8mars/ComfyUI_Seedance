@@ -2,7 +2,7 @@
 from generate_kling_v4_workflows import Workflow
 from generate_llm_workflows import preview
 from generate_seedream55_draft_workflows import save_image, save_video
-from generate_seedance26_workflows import START, VIDEO, AUDIO
+from generate_seedance26_workflows import START, VIDEO, AUDIO, lowprice_modes
 from ComfyUI_Seedance.core import dec06_models, seedance26
 
 
@@ -22,21 +22,19 @@ def main():
     save_image(w, node, dec06_models.WONDER)
     w.write(dec06_models.WONDER + ".json")
 
-    for reference in (False, True):
+    sources = [("IMAGE", "参考图（不是首帧）", START), ("VIDEO", "动作参考视频", VIDEO),
+               ("AUDIO", "环境参考音频", AUDIO)]
+    reference_prompt = ("Show the red ceramic mug in the reference image on a table in soft daylight. "
+                        "Match the reference camera motion and ambient sound.")
+    for mode, label, prompt, count in lowprice_modes(reference_prompt):
         w = Workflow()
-        name = seedance26.LOWPRICE + ("-reference" if reference else "-text")
-        prompt = ("Show the red ceramic mug in the reference image on a table in soft daylight. "
-                  "Match the reference camera motion and ambient sound." if reference else
-                  "A lighthouse at dusk, slow pan over the ocean.")
-        node = w.generate("Seedance_2_6_LowPrice", {"prompt": prompt, "seconds": 4},
-                          title="Seedance 2.6 LowPrice · " + ("多模态参考" if reference else "文生视频"))
-        if reference:
-            for index, (kind, label, source) in enumerate([
-                ("IMAGE", "参考图（不是首帧）", START), ("VIDEO", "动作参考视频", VIDEO),
-                ("AUDIO", "环境参考音频", AUDIO),
-            ]):
-                w.connect(w.load(kind, 40 + 320 * index, label, source), 0, node, kind.lower() + "1")
-            w.config["pos"] = [40, 1000]
+        name = seedance26.LOWPRICE + "-" + mode
+        node = w.generate("Seedance_2_6_LowPrice", {"model": seedance26.LOWPRICE, "prompt": prompt, "seconds": 4},
+                          title="Seedance 2.6 LowPrice · " + label)
+        for index, (kind, title, source) in enumerate(sources[:count]):
+            w.connect(w.load(kind, 40 + 320 * index, title, source), 0, node, kind.lower() + "1")
+        if count:
+            w.config["pos"] = [40, 40 + 320 * count]
         save_video(w, node, name)
         w.write(name + ".json")
 

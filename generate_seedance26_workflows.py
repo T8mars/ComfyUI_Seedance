@@ -12,6 +12,16 @@ VIDEO = "discount_motion.mp4"
 AUDIO = "discount_roomtone.wav"
 
 
+def lowprice_modes(reference_prompt):
+    """Shared file suffix, title, prompt and number of reference loaders for both LowPrice models."""
+    return (
+        ("text", "文生视频", "A lighthouse at dusk, slow pan over the ocean.", 0),
+        ("image", "图片参考", "Show the red mug from the reference image on a table in soft daylight. "
+         "Slow camera push in, no text.", 1),
+        ("reference", "多模态参考", reference_prompt, 3),
+    )
+
+
 def video_example(model, mode):
     w = Workflow()
     magi = model == seedance26.MAGI

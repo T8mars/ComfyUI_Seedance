@@ -28,12 +28,23 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.33 - 2026-12-22
+
+### Seedance 2.6 LowPrice examples
+
+Both variants now have three examples. The original LowPrice model gains an image reference workflow, and the Flash workflow now uses the same multimodal reference label. Existing filenames and connections are unchanged.
+
+| Model | Prompt only | Image (not a start frame) | Image, video and audio |
+| --- | --- | --- | --- |
+| LowPrice | [Text to video](examples/seedance-2.6-lowprice-text.json) | [Image reference](examples/seedance-2.6-lowprice-image.json) | [Multimodal reference](examples/seedance-2.6-lowprice-reference.json) |
+| Flash LowPrice | [Text to video](examples/seedance-2.6-flash-lowprice-text.json) | [Image reference](examples/seedance-2.6-flash-lowprice-image.json) | [Multimodal reference](examples/seedance-2.6-flash-lowprice-reference.json) |
+
 ## v0.28.32 - 2026-12-21
 
 ### Muse Glimmer 1.5, Seedance 2.6 Flash LowPrice and Lyria 4
 
 - **Seedance LLM**: select `zhenzhen/muse-glimmer-1.5` in the existing node for [text chat](examples/llm-zhenzhen-muse-glimmer-1.5-text.json) or [streamed image analysis](examples/llm-zhenzhen-muse-glimmer-1.5-vision.json). This model supports up to 943718 output tokens.
-- **Seedance 2.6 LowPrice**: select `seedance-2.6-flash-lowprice` in either the regular or concurrent submit node. The original model remains the default. Flash supports 4–30 seconds at 720p or 1080p with up to 10 images, 5 videos and 5 audio clips. Connect each input to reveal the next. Images are references, not start or end frames. Examples: [text](examples/seedance-2.6-flash-lowprice-text.json) · [image reference](examples/seedance-2.6-flash-lowprice-image.json) · [mixed media](examples/seedance-2.6-flash-lowprice-reference.json).
+- **Seedance 2.6 LowPrice**: select `seedance-2.6-flash-lowprice` in either the regular or concurrent submit node. The original model remains the default. Flash supports 4–30 seconds at 720p or 1080p with up to 10 images, 5 videos and 5 audio clips. Connect each input to reveal the next. Images are references, not start or end frames. Examples: [text](examples/seedance-2.6-flash-lowprice-text.json) · [image reference](examples/seedance-2.6-flash-lowprice-image.json) · [multimodal reference](examples/seedance-2.6-flash-lowprice-reference.json).
 - **Lyria 4**: use the standalone `zhenzhen/lyria-4` node for [text to music](examples/zhenzhen-lyria-4-text.json) or [instrumental guidance](examples/zhenzhen-lyria-4-reference.json). Optionally supply one local `AUDIO` input or a public HTTPS URL, not both. Use a 3–300 second instrumental MP3/WAV with no singing or speech (10 MiB upload limit). The node saves the original 48 kHz stereo MP3. Connect `audio` to Preview Audio or read the local file path from `audio_path`.
 
 Examples leave the key blank. After importing, configure your API key and choose your own files in the media loaders.
@@ -44,7 +55,7 @@ Examples leave the key blank. After importing, configure your API key and choose
 
 - [MOSS Portrait](examples/comfyui-moss-portrait.json) takes a 1–4,000 character prompt and returns one PNG. The default aspect ratio is 3:4.
 - [Wonder 3.5](examples/comfyui-wonder-3.5.json) takes one RGB image without alpha and no prompt. Each edge must be 64–8192 pixels, with at most 32 MP, a 10:1 maximum aspect ratio and an uploaded PNG up to 20 MB. Select 2k or 4k for a 2048 or 4096 pixel output long edge.
-- The standalone Seedance 2.6 LowPrice node supports [text](examples/seedance-2.6-lowprice-text.json) and [mixed references](examples/seedance-2.6-lowprice-reference.json), 4–30 seconds, 720p or 1080p (default 5 seconds at 720p). Images are references, not keyframes. Connect each source to reveal the next slot, up to 30 images, 10 videos and 10 audio clips. Clips must be at least 2 seconds each. Video and audio have separate 30-second totals.
+- The standalone Seedance 2.6 LowPrice node supports [text](examples/seedance-2.6-lowprice-text.json), [image reference](examples/seedance-2.6-lowprice-image.json) and [multimodal reference](examples/seedance-2.6-lowprice-reference.json), 4–30 seconds, 720p or 1080p (default 5 seconds at 720p). Images are references, not keyframes. Connect each source to reveal the next slot, up to 30 images, 10 videos and 10 audio clips. Clips must be at least 2 seconds each. Video and audio have separate 30-second totals.
 - Select `zhenzhen/gm-helium` in Seedance LLM API for [text chat](examples/llm-zhenzhen-gm-helium-text.json) or [streaming vision](examples/llm-zhenzhen-gm-helium-vision.json). Its 65,536 output tokens include reasoning.
 - All three new generation nodes also have concurrent submit variants. Set your key in Seedance API Config and select your local files in any loader nodes before running an example.
 

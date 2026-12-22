@@ -1,19 +1,15 @@
 """Reproduce the Flash LowPrice, Muse Glimmer 1.5 and Lyria 4 examples."""
 from generate_kling_v4_workflows import Workflow
 from generate_llm_workflows import preview
-from generate_seedance26_workflows import START, VIDEO, AUDIO
+from generate_seedance26_workflows import START, VIDEO, AUDIO, lowprice_modes
 from generate_seedream55_draft_workflows import save_video
 from ComfyUI_Seedance.core.seedance26 import FLASH_LOWPRICE
 
 
 def main():
-    for mode, label, prompt, count in [
-        ("text", "文生视频", "A lighthouse at dusk, slow pan over the ocean.", 0),
-        ("image", "图片参考", "Show the red mug from the reference image on a table in soft daylight. "
-         "Slow camera push in, no text.", 1),
-        ("reference", "混合参考", "Show the red ceramic mug from the reference image, "
-         "matching the camera movement and ambient sound of the supplied clips.", 3),
-    ]:
+    reference_prompt = ("Show the red ceramic mug from the reference image, "
+                        "matching the camera movement and ambient sound of the supplied clips.")
+    for mode, label, prompt, count in lowprice_modes(reference_prompt):
         w = Workflow()
         name = FLASH_LOWPRICE + "-" + mode
         node = w.generate("Seedance_2_6_LowPrice", {"model": FLASH_LOWPRICE, "prompt": prompt, "seconds": 4},

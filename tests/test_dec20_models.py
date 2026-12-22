@@ -132,7 +132,7 @@ class ModelContracts(unittest.TestCase):
         for prefix, key, sink, suffixes in [
             ("comfyui-moss-portrait", "ComfyUI_Moss_Portrait", "SaveImage", [""]),
             ("comfyui-wonder-3.5", "ComfyUI_Wonder_3_5", "SaveImage", [""]),
-            ("seedance-2.6-lowprice", "Seedance_2_6_LowPrice", "SaveVideo", ["-text", "-reference"]),
+            ("seedance-2.6-lowprice", "Seedance_2_6_LowPrice", "SaveVideo", ["-text", "-image", "-reference"]),
             ("llm-zhenzhen-gm-helium", "Seedance_LLM_API", "PreviewAny", ["-text", "-vision"]),
         ]:
             for suffix in suffixes:
