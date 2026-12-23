@@ -42,8 +42,13 @@ MODELS = [
     "deepseek/deepseek-v4.1-flash-1214",
     "zhenzhen/gm-helium",
     "zhenzhen/muse-glimmer-1.5",
+    "zhenzhen-sn-5.6",
+    "zhenzhen-op-5.6",
 ]
-OUTPUT_LIMITS = {"zhenzhen/gm-helium": 65536, "zhenzhen/muse-glimmer-1.5": 943718}
+EFFORT_MODELS = {"zhenzhen-sn-5.6", "zhenzhen-op-5.6"}
+EFFORTS = ["api_default", "low", "medium", "high"]
+OUTPUT_LIMITS = {"zhenzhen/gm-helium": 65536, "zhenzhen/muse-glimmer-1.5": 943718,
+                 "zhenzhen-sn-5.6": 128000, "zhenzhen-op-5.6": 128000}
 MAX_OUTPUT_TOKENS = max(OUTPUT_LIMITS.values())
 TEXT_ONLY = {"glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
              "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra"}
@@ -151,6 +156,8 @@ def validate(kwargs, strict=False, *, model_pending=False):
             decision_questions(questions)
     # Linked models may be unresolved before execution.
     model = kwargs.get("model")
+    if model in EFFORT_MODELS and kwargs.get("reasoning_effort", "api_default") not in EFFORTS:
+        raise SeedanceAPIError("Unsupported reasoning_effort")
     budget = (MAX_OUTPUT_TOKENS if model_pending and not strict and model is None
               else OUTPUT_LIMITS.get(model, 32768))
     for name, low, high in (("max_tokens", 1, budget), ("timeout", 10, 600)):
@@ -220,6 +227,9 @@ def payload(kwargs):
             "max_tokens": kwargs.get("max_tokens", 1024), "stream": kwargs.get("stream", False)}
     if kwargs.get("temperature_mode") == "custom":
         body["temperature"] = kwargs.get("temperature", .6)
+    effort = kwargs.get("reasoning_effort", "api_default")
+    if body["model"] in EFFORT_MODELS and effort != "api_default":
+        body["reasoning_effort"] = effort
     if len(json.dumps(body).encode()) > 32 * 1024 * 1024:
         raise SeedanceAPIError("Chat request exceeds the local 32 MiB memory guard")
     return body
@@ -280,15 +290,22 @@ def read_stream(response, on_progress=None):
     return "".join(text), "".join(reasoning)
 
 
-def complete_decision(config, body, timeout=180):
+def post_json(config, endpoint, body, label, timeout=180):
+    """One synchronous request to the configured Seedance origin, without replay or redirects."""
     check_origin(config)
     check_cancelled()
-    label = "Jev" if body["model"] == DECISION_MODEL else "Gemini Decision"
-    with _session().post(BASE_URL+"/v1/decisions", headers=_headers(config["api_key"]), json=body,
+    with _session().post(BASE_URL + endpoint, headers=_headers(config["api_key"]), json=body,
                          timeout=(8, timeout), allow_redirects=False) as response:
         if response.status_code != 200:
             raise SeedanceAPIError(f"{label} returned HTTP {response.status_code}; request was not replayed")
         result = response.json()
+    check_cancelled()
+    return result
+
+
+def complete_decision(config, body, timeout=180):
+    label = "Jev" if body["model"] == DECISION_MODEL else "Gemini Decision"
+    result = post_json(config, "/v1/decisions", body, label, timeout)
     answers = result.get("answers") if isinstance(result, dict) else None
     if not isinstance(answers, dict) or any(
             not isinstance(answers.get(name), dict) or not isinstance(answers[name].get("choice"), str)

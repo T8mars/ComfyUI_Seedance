@@ -48,6 +48,40 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.34（2026-12-24）
+
+### 土豆文武短剧、图像与视频、文本向量、语音和图文决策
+
+将示例 JSON 拖入 ComfyUI，在 Seedance API Config 填入自己的密钥。含加载节点的示例需选择本地图片、视频或音频。
+
+| 节点 | 工作流 | 用法 |
+| --- | --- | --- |
+| MiniMax H3 Turbo · 土豆文武短剧 | [文生视频](examples/minimax-h3-turbo-se-tudou-drama-text.json) · [图片和音频参考](examples/minimax-h3-turbo-se-tudou-drama-reference.json) | 3–15 秒。最多 9 张图、3 段音频，按连接顺序用 `<Picture 1>`、`<Audio 1>` 引用。音频合计不超过 15 秒。 |
+| MOSS + Krea 2 | [文生图](examples/comfyui-moss-krea2.json) | 选择 1K、2K 或 4K，输出单张 PNG。 |
+| Aliyun | [视频超分](examples/aliyun-video-superres.json) | 输入 MP4/MOV，宽高各放大 2 倍，输出码率 1–20 Mbps。 |
+| Seedance LLM · `zhenzhen-sn-5.6` | [文本](examples/llm-zhenzhen-sn-5.6-text.json) · [识图](examples/llm-zhenzhen-sn-5.6-vision.json) | 支持流式输出。用 `reasoning_effort` 调节推理强度，默认由接口决定。 |
+| Seedance LLM · `zhenzhen-op-5.6` | [文本](examples/llm-zhenzhen-op-5.6-text.json) · [识图](examples/llm-zhenzhen-op-5.6-vision.json) | 支持流式输出。用 `reasoning_effort` 调节推理强度，默认由接口决定。 |
+| SubQ Snap 1.3 | [文本](examples/zhenzhen-subq-snap-1.3-text.json) · [识图](examples/zhenzhen-subq-snap-1.3-vision.json) | 输入场景与问题 JSON，可附 16 张图。在 `answers_json` 读取单选、是非和分级评分结果。 |
+| Inworld TTS 2 | [标准版](examples/inworld-tts-2.json) · [Flash](examples/inworld-tts-2-flash.json) | 499 个音色，支持语速调节。只有标准版支持语气指令；切换到 Flash 会保留但不发送该指令。 |
+| Voxtral Mini TTS 3.1 | [语音合成](examples/voxtral-mini-tts-3.1.json) | 66 个音色，可在正文插入 `[pause]` 等标签。 |
+| Inworld STT 1.5 | [语音转写](examples/inworld-stt-1.5.json) | 选择 `verbose_json`，从 `response.words` 读取逐词时间戳。 |
+| Voxtral Transcribe 3.1 | [Mini](examples/voxtral-mini-transcribe-3.1.json) · [Small](examples/voxtral-small-transcribe-3.1.json) | 选择 `verbose_json`，从 `response.segments` 读取逐句时间戳。 |
+
+### Seedance 文本向量（Embeddings）
+
+向量用于检索和相似度比较，不返回聊天回答。选择 `text` 输入一整段，`lines` 按非空行分条，或用 `json` 输入字符串数组（如 `["红色单车","蓝色单车"]`）。示例预览 `summary`；下游请连接 `vectors_json`，得到按输入顺序排列的二维数组。单条文本也返回一行。建库和查询请使用同一模型。
+
+- [baai/bge-m3](examples/embedding-baai-bge-m3.json) · 批量
+- [qwen/qwen3-embedding-4b](examples/embedding-qwen-qwen3-embedding-4b.json) · 批量
+- [qwen/qwen3-embedding-8b](examples/embedding-qwen-qwen3-embedding-8b.json) · 批量
+- [zhenzhen/gm-embedding-001](examples/embedding-zhenzhen-gm-embedding-001.json) · 批量
+- [zhenzhen/gm-embedding-2](examples/embedding-zhenzhen-gm-embedding-2.json) · 批量
+- [zhenzhen/pplx-embed-v1-0.6b](examples/embedding-zhenzhen-pplx-embed-v1-0.6b.json) · 单段
+- [zhenzhen/text-embedding-3-large](examples/embedding-zhenzhen-text-embedding-3-large.json) · 批量
+- [zhenzhen/text-embedding-3-small](examples/embedding-zhenzhen-text-embedding-3-small.json) · 批量
+- [zhenzhen/text-embedding-ada-002](examples/embedding-zhenzhen-text-embedding-ada-002.json) · 批量
+- [zhenzhen/voyage-4-lite](examples/embedding-zhenzhen-voyage-4-lite.json) · 单段
+
 ## v0.28.33（2026-12-22）
 
 ### Seedance 2.6 特价版示例

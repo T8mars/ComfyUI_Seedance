@@ -13,9 +13,12 @@ function refresh(node) {
     const linked = (node.inputs ?? []).some(input => input.name === "model" && input.link != null);
     const model = linked ? null : widget("model")?.value;
     const decision = model === DECISION;
+    const effort = ["zhenzhen-sn-5.6", "zhenzhen-op-5.6"].includes(model);
+    setSeedanceWidgetVisible(widget("reasoning_effort"), effort || linked);
     const budget = widget("max_tokens");
     if (budget?.options) {
         const max = linked || model === "zhenzhen/muse-glimmer-1.5" ? 943718
+            : effort ? 128000
             : model === "zhenzhen/gm-helium" ? 65536 : 32768;
         budget.options.max = max;
         if (budget.value > max) budget.value = max;

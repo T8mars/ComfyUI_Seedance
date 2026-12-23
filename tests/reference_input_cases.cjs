@@ -30,6 +30,8 @@ const cases = [
     ["latest_image_audio_ui.js", "Zhenzhen_Image_GK_V15", { image: 5 }, ["zhenzhen-image-gk-v15", "zhenzhen-image-gk-v15-edit"]],
     ["h3_comfy_ui.js", "Minimax_H3_ComfyUI_Digital_Human", { image: 3, audio: 1 }, []],
     ["h3_comfy_ui.js", "Minimax_H3_ComfyUI_Digital_Human_Token", { image: 3, audio: 1 }, []],
+    ["h3_comfy_ui.js", "Minimax_H3_Tudou_Drama", { image: 9, audio: 3 }, []],
+    ["dec24_ui.js", "SubQ_Snap_1_3", { image: 16 }, ["zhenzhen/subq-snap-1.3"]],
     ["h3_comfy_ui.js", "Minimax_H3_ComfyUI_Turbo_1MP", { image: 6, audio: 3 }, []],
     ["h3_comfy_ui.js", "Minimax_H3_ComfyUI_Ref_768p", { image: 9, audio: 3 }, []],
     ["h3_comfy_ui.js", "Minimax_H3_ComfyUI_Wuxia_1440p", { image: 9, audio: 3 }, []],

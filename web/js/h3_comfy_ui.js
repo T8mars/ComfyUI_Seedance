@@ -3,6 +3,7 @@ import { originalSeedanceNodeName } from "./concurrent_node_ui.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
 const KEYS = new Set([
+    "Minimax_H3_Tudou_Drama",
     "Minimax_H3_ComfyUI_CharSwap", "Minimax_H3_ComfyUI_Wuxi", "Minimax_H3_ComfyUI_Max_10020", "Minimax_H3_ComfyUI_Max_10021",
     "Minimax_H3_ComfyUI_Max_10020_Token", "Minimax_H3_ComfyUI_Max_10021_Token",
     "Minimax_H3_ComfyUI_CharSwap_Token", "Minimax_H3_ComfyUI_Digital_Human", "Minimax_H3_ComfyUI_Digital_Human_Token",

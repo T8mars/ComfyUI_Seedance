@@ -81,6 +81,7 @@ from .core.client import (
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
 from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount, dec15_models, seedance26
+from .core import dec24_models as dec24
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10900,6 +10901,36 @@ class _H3MultiReferenceVideo(_LegacyReferenceVideo):
         return h3_multiref.prepare(self.KIND, kwargs)
 
 
+class MinimaxH3TudouDrama(_LegacyReferenceVideo):
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "Tudou Drama references require public HTTPS URLs"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
+                "最多 10000 UTF-8 字节；按连接顺序使用 <Picture 1> 和 <Audio 1>。"}),
+            "seconds": ("INT", {"default": 5, "min": 3, "max": 15}),
+            "resolution": (h3_multiref.TUDOU_RES, {"default": "480p"}),
+            "ratio": (h3_multiref.TUDOU_RATIOS, {"default": "16:9"}),
+            "seed": ("INT", {"default": -1, "min": -1, "max": 2147483647, "tooltip": "-1 不传种子"}),
+        }, "optional": {
+            **{f"image{i}": ("IMAGE", {"tooltip": "单张不超过 20 MiB，总计不超过 80 MiB"}) for i in range(1, 10)},
+            **{f"audio{i}": ("AUDIO", {"tooltip": "音频合计不超过 15 秒和 10 MiB"}) for i in range(1, 4)},
+            "api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            h3_multiref.tudou_request(kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    prepare = staticmethod(h3_multiref.prepare_tudou)
+
+
 class MinimaxH3Turbo1MP(_H3MultiReferenceVideo):
     KIND = "turbo"
 
@@ -12106,6 +12137,8 @@ class SeedanceLLMAPI:
                               "tooltip": "Local cache control only | 仅控制本地缓存"}),
             "decision_questions": ("STRING", {"default": "", "multiline": True, "tooltip":
                 "Only Jev: named choice questions as JSON, with type, instructions and criteria. Prompt is the state. | 仅 Jev：填写 questions JSON；prompt 是待判断状态。"}),
+            "reasoning_effort": (llm.EFFORTS, {"default": "api_default", "tooltip":
+                "仅适用于 sn-5.6 / op-5.6，推理始终开启并计入输出上限。"}),
         }}
 
     @classmethod
@@ -14842,6 +14875,161 @@ class GMDecisionLatest:
                 raise
             result = ("", "", json.dumps({"error": llm.safe_error(exc, config)}, ensure_ascii=False))
         return {"ui": {"text": [result[0] or result[2]]}, "result": result}
+
+
+class SeedanceEmbeddings:
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("STRING", "INT", "INT", "STRING", "STRING")
+    RETURN_NAMES = ("vectors_json", "dimensions", "count", "model", "summary")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": (dec24.EMBEDDINGS, {"default": dec24.EMBEDDINGS[0]}),
+            "input_mode": (dec24.INPUT_MODES, {"default": "text", "tooltip":
+                "text：整段文本；lines：每个非空行一条；json：字符串数组。向量按输入顺序返回。"}),
+            "text": ("STRING", {"default": "", "multiline": True, "dynamicPrompts": False}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            body = dec24.embedding_request(kwargs)
+            count = 1 if isinstance(body["input"], str) else len(body["input"])
+            config = get_config(kwargs.get("api_config"))
+            data = llm.post_json(config, "/v1/embeddings", body, "Embeddings")
+            vectors = dec24.ordered_vectors(data, count)
+            dimensions = len(vectors[0])
+            summary = f"{body['model']} · {count} × {dimensions}"
+            result = (json.dumps(vectors, separators=(",", ":")), dimensions, count, body["model"], summary)
+        except Exception as exc:
+            if not skip_error:
+                raise
+            result = ("[]", 0, 0, "", llm.safe_error(exc, config))
+        return {"ui": {"text": [result[-1]]}, "result": result}
+
+
+class SubQSnap:
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("answers_json", "response")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": ([dec24.SNAP], {"default": dec24.SNAP}),
+            "state": ("STRING", {"default": "", "multiline": True}),
+            "questions": ("STRING", {"default": GMDecisionLatest.EXAMPLE, "multiline": True,
+                                     "dynamicPrompts": False, "tooltip": "JSON：choice 单选、noul 是非、score 评分"}),
+        }, "optional": {
+            **{f"image{i}": ("IMAGE",) for i in range(1, 17)},
+            "api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False}),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, **kwargs):
+        try:
+            if "questions" in kwargs:
+                dec24.snap_questions(kwargs["questions"])
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            body = dec24.snap_request(kwargs, GMDecisionLatest.EXAMPLE)
+            config = get_config(kwargs.get("api_config"))
+            data = llm.post_json(config, "/v1/decisions", body, "SubQ Snap")
+            answers = data.get("answers") if isinstance(data, dict) else None
+            if not isinstance(answers, dict) or any(answers.get(k) is None for k in body["questions"]):
+                raise SeedanceAPIError("SubQ response is missing answers")
+            result = (json.dumps(answers, ensure_ascii=False), json.dumps(data, ensure_ascii=False))
+        except Exception as exc:
+            if not skip_error:
+                raise
+            result = ("", json.dumps({"error": llm.safe_error(exc, config)}, ensure_ascii=False))
+        return {"ui": {"text": [result[0] or result[1]]}, "result": result}
+
+
+class _SpeechTranscription:
+    CATEGORY = "Seedance"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("text", "response")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": (cls.MODELS, {"default": cls.MODELS[0]}),
+            "audio": ("AUDIO",),
+            "response_format": (dec24.TRANSCRIPT_FORMATS, {"default": "json", "tooltip": cls.TIMESTAMPS}),
+            "language": ("STRING", {"default": "", "tooltip": "留空自动识别，可输入语言代码，例如 zh。"}),
+        }, "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            model, fmt, fields = dec24.transcript_fields(kwargs, self.MODELS)
+            audio = nov21_models.audio_bytes(kwargs.get("audio"))
+            config = get_config(kwargs.get("api_config"))
+            result = transcribe_audio(audio, "reference.wav", "audio/wav", model, fmt, config,
+                                      logger_prefix=model, extra_form=fields)
+        except Exception as exc:
+            if not skip_error:
+                raise
+            result = ("", json.dumps({"error": llm.safe_error(exc, config)}, ensure_ascii=False))
+        return {"ui": {"text": list(result)}, "result": result}
+
+
+class InworldSTT(_SpeechTranscription):
+    MODELS = dec24.INWORLD_STT
+    TIMESTAMPS = "verbose_json 在 response 的 words 中返回逐词时间戳。"
+
+
+class VoxtralTranscribe(_SpeechTranscription):
+    MODELS = dec24.VOXTRAL_STT
+    TIMESTAMPS = "verbose_json 在 response 中返回逐句时间戳。"
+
+
+class _CatalogSpeech(_AsyncAudioGeneration):
+    @classmethod
+    def INPUT_TYPES(cls):
+        voices = [f"{key} | {label}" for key, label in dec24.VOICES[cls.CATALOG].items()]
+        required = {
+            "model": (cls.MODELS, {"default": cls.MODELS[0]}),
+            "prompt": ("STRING", {"default": "", "multiline": True, "dynamicPrompts": False, "tooltip": cls.HINT}),
+            "voice": (voices, {"default": voices[0]}),
+        }
+        if cls.CATALOG == "inworld":
+            required.update(speed=("FLOAT", {"default": 1.0, "min": 0.5, "max": 1.5, "step": .05}),
+                            instructions=("STRING", {"default": "", "multiline": True, "tooltip":
+                                "仅标准版，最多 1000 个字符。切换到 Flash 后不发送此项。"}))
+        return {"required": required,
+                "optional": {"api_config": ("SEEDANCE_CONFIG",), "skip_error": ("BOOLEAN", {"default": False})}}
+
+    @classmethod
+    def payload(cls, kwargs, strict=False):
+        return dec24.speech_request(kwargs, cls.MODELS, strict)
+
+
+class InworldTTS(_CatalogSpeech):
+    PREFIX = "Inworld_TTS"
+    CATALOG = "inworld"
+    MODELS = dec24.INWORLD
+    HINT = "最多 4000 字符。标准版支持语气提示；Flash 不支持指令或方括号语气提示。"
+
+
+class VoxtralTTS(_CatalogSpeech):
+    PREFIX = "Voxtral_TTS"
+    CATALOG = "voxtral"
+    MODELS = dec24.VOXTRAL
+    HINT = "最多 5000 字符，可写 [emotion=happy]、[pace=slow]、[pause]。"
 
 
 class QwenAudio31TTS:
@@ -18758,6 +18946,9 @@ class _Dec06Image(SeedanceImageNodeBase):
         if cls.MODEL in (s.FLUX, s.RECRAFT):
             required["aspect_ratio"] = ((["api_default", *s.FLUX_RATIOS], {"default": "api_default"})
                                         if cls.MODEL == s.FLUX else (s.RECRAFT_RATIOS, {"default": "1:1"}))
+        if cls.MODEL == s.KREA2:
+            required["ratio"] = (s.KREA2_RATIOS, {"default": "3:4"})
+            required["resolution"] = (s.KREA2_RES, {"default": "1k"})
         if cls.MODEL == s.MOSS:
             required["ratio"] = (s.MOSS_RATIOS, {"default": "3:4"})
         if cls.MODEL in s.UPSCALERS:
@@ -18832,6 +19023,10 @@ class BEN3BackgroundRemoval(_Dec06Image):
     RETURN_NAMES = RMBG3BackgroundRemoval.RETURN_NAMES
 
 
+class ComfyUIMossKrea2(_Dec06Image):
+    MODEL = dec06_models.KREA2
+
+
 class ComfyUIMossPortrait(_Dec06Image):
     MODEL = dec06_models.MOSS
 
@@ -18860,6 +19055,11 @@ class _Dec06Video(_LegacyReferenceVideo):
         if cls.FAMILY == "flash":
             return {"required": {"video1": ("VIDEO", {"tooltip": "MP4/MOV, <=60s and long edge <2560px"})},
                     "optional": optional}
+        if cls.FAMILY == "aliyun":
+            return {"required": {
+                "video1": ("VIDEO", {"tooltip": "MP4/MOV，最大 1024 MB，短边至少 360 像素，宽×高 ≤ 3584000。"}),
+                "bitrate": ("INT", {"default": 10, "min": 1, "max": 20, "tooltip": "输出码率 Mbps"}),
+            }, "optional": optional}
         if cls.FAMILY == "relay":
             return {"required": {
                 "video1": ("VIDEO", {"tooltip": "MP4/MOV, <=30 fps, long edge <=1920px, <=60s; shorter at higher resolutions. | 仅 MP4/MOV，帧率、长边和时长受限。"}),
@@ -18903,6 +19103,10 @@ class _Dec06Video(_LegacyReferenceVideo):
 
 class FlashVSRPlus2K(_Dec06Video):
     FAMILY = "flash"
+
+
+class AliyunVideoSuperres(_Dec06Video):
+    FAMILY = "aliyun"
 
 
 class RelayVSRX2(_Dec06Video):
@@ -18959,6 +19163,15 @@ class MAITranscribe25:
 
 
 NODE_CLASS_MAPPINGS = {
+    "Seedance_Embeddings": SeedanceEmbeddings,
+    "SubQ_Snap_1_3": SubQSnap,
+    "Inworld_STT": InworldSTT,
+    "Inworld_TTS": InworldTTS,
+    "Voxtral_Transcribe": VoxtralTranscribe,
+    "Voxtral_TTS": VoxtralTTS,
+    "Minimax_H3_Tudou_Drama": MinimaxH3TudouDrama,
+    "Aliyun_Video_Superres": AliyunVideoSuperres,
+    "ComfyUI_Moss_Krea2": ComfyUIMossKrea2,
     "HappyWan_Video": HappyWanVideo,
     "ComfyUI_RelayVSR_X2": RelayVSRX2,
     "ComfyUI_Miaoshou_Segment_Video": MiaoshouSegmentVideo,
@@ -19200,6 +19413,15 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "Seedance_Embeddings": "Seedance 文本向量 Embeddings",
+    "SubQ_Snap_1_3": "SubQ Snap 1.3 图文决策",
+    "Inworld_STT": "Inworld STT 1.5 语音转写",
+    "Inworld_TTS": "Inworld TTS 2 / Flash 语音合成",
+    "Voxtral_Transcribe": "Voxtral 3.1 语音转写",
+    "Voxtral_TTS": "Voxtral Mini TTS 3.1 语音合成",
+    "Minimax_H3_Tudou_Drama": "MiniMax H3 Turbo 土豆文武短剧",
+    "Aliyun_Video_Superres": "Aliyun 视频超分 2×",
+    "ComfyUI_Moss_Krea2": "MOSS + Krea 2 文生图",
     "HappyWan_Video": "HappyWan · Standard / Prime · 文生 / 首尾帧 / 参考视频",
     "ComfyUI_RelayVSR_X2": "ComfyUI RelayVSR ×2 视频超分",
     "ComfyUI_Miaoshou_Segment_Video": "ComfyUI 妙手视频镜头切分 / Miaoshou",

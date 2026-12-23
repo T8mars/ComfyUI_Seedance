@@ -28,6 +28,40 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.34 - 2026-12-24
+
+### Tudou Drama, image and video, embeddings, speech and decisions
+
+Drop a JSON example into ComfyUI and enter your key in Seedance API Config. Select a local image, video or audio clip wherever a loader appears.
+
+| Node | Examples | Usage |
+| --- | --- | --- |
+| MiniMax H3 Turbo · Tudou Drama | [Text](examples/minimax-h3-turbo-se-tudou-drama-text.json) · [Image + audio](examples/minimax-h3-turbo-se-tudou-drama-reference.json) | 3–15 s. Reference up to 9 images and 3 clips (15 s of audio total) in connection order with `<Picture 1>` and `<Audio 1>`. |
+| MOSS + Krea 2 | [Text to image](examples/comfyui-moss-krea2.json) | Choose 1K, 2K or 4K for a single PNG. |
+| Aliyun | [Video super-resolution](examples/aliyun-video-superres.json) | Double the width and height of an MP4/MOV. Set output bitrate to 1–20 Mbps. |
+| Seedance LLM · `zhenzhen-sn-5.6` | [Text](examples/llm-zhenzhen-sn-5.6-text.json) · [Vision](examples/llm-zhenzhen-sn-5.6-vision.json) | Supports streaming. Leave `reasoning_effort` at the API default or choose low, medium or high. |
+| Seedance LLM · `zhenzhen-op-5.6` | [Text](examples/llm-zhenzhen-op-5.6-text.json) · [Vision](examples/llm-zhenzhen-op-5.6-vision.json) | Supports streaming. Leave `reasoning_effort` at the API default or choose low, medium or high. |
+| SubQ Snap 1.3 | [Text](examples/zhenzhen-subq-snap-1.3-text.json) · [Vision](examples/zhenzhen-subq-snap-1.3-vision.json) | Supply a state, a JSON question map and up to 16 images. Read choice, yes/no and score results from `answers_json`. |
+| Inworld TTS 2 | [Standard](examples/inworld-tts-2.json) · [Flash](examples/inworld-tts-2-flash.json) | 499 voices with speed control. Flash preserves but does not send the standard model’s instructions. |
+| Voxtral Mini TTS 3.1 | [Speech](examples/voxtral-mini-tts-3.1.json) | 66 voices. Use inline controls such as `[pause]`. |
+| Inworld STT 1.5 | [Transcription](examples/inworld-stt-1.5.json) | Select `verbose_json` for word timestamps in `response.words`. |
+| Voxtral Transcribe 3.1 | [Mini](examples/voxtral-mini-transcribe-3.1.json) · [Small](examples/voxtral-small-transcribe-3.1.json) | Select `verbose_json` for sentence timestamps in `response.segments`. |
+
+### Seedance Embeddings
+
+Use this node for retrieval and similarity, not chat. Choose `text` for one passage, `lines` for one item per nonblank line, or `json` for a string array such as `["red bicycle","blue bicycle"]`. The examples preview `summary`. Connect `vectors_json` for a matrix in input order, with one row even for a single input. Use the same model for indexing and querying.
+
+- [baai/bge-m3](examples/embedding-baai-bge-m3.json) · Batch
+- [qwen/qwen3-embedding-4b](examples/embedding-qwen-qwen3-embedding-4b.json) · Batch
+- [qwen/qwen3-embedding-8b](examples/embedding-qwen-qwen3-embedding-8b.json) · Batch
+- [zhenzhen/gm-embedding-001](examples/embedding-zhenzhen-gm-embedding-001.json) · Batch
+- [zhenzhen/gm-embedding-2](examples/embedding-zhenzhen-gm-embedding-2.json) · Batch
+- [zhenzhen/pplx-embed-v1-0.6b](examples/embedding-zhenzhen-pplx-embed-v1-0.6b.json) · Single
+- [zhenzhen/text-embedding-3-large](examples/embedding-zhenzhen-text-embedding-3-large.json) · Batch
+- [zhenzhen/text-embedding-3-small](examples/embedding-zhenzhen-text-embedding-3-small.json) · Batch
+- [zhenzhen/text-embedding-ada-002](examples/embedding-zhenzhen-text-embedding-ada-002.json) · Batch
+- [zhenzhen/voyage-4-lite](examples/embedding-zhenzhen-voyage-4-lite.json) · Single
+
 ## v0.28.33 - 2026-12-22
 
 ### Seedance 2.6 LowPrice examples

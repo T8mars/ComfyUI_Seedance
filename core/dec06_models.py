@@ -16,6 +16,10 @@ RELAY = "comfyui-relayvsr-x2"
 ALPHA_LIMITS_MP = {RMBG: 50, BEN3: 64}
 RELAY_DURATION_LIMITS = {(1920, 1080): {24: 26, 30: 21}, (1280, 720): {24: 60, 30: 48}}
 KANDINSKY = "comfyui-kandinsky-imagesr-2"
+KREA2 = "comfyui-moss-krea2"
+KREA2_RATIOS = ["3:4", "1:1", "4:3", "16:9", "9:16"]
+KREA2_RES = ["1k", "2k", "4k"]
+ALIYUN = "aliyun-video-superres"
 MOSS = "comfyui-moss-portrait"
 MOSS_RATIOS = ["3:4", "1:1", "2:3", "3:2", "4:3", "9:16", "16:9", "21:9"]
 WONDER = "comfyui-wonder-3.5"
@@ -51,9 +55,12 @@ def image_request(kind, kwargs, strict=False):
     data = {"model": kind}
     cap = 10 if kind == FLUX else 1 if kind in (*ALPHA_LIMITS_MP, *UPSCALERS) else 0
     images = slots(kwargs, "image", cap)
-    if kind == MOSS:
+    if kind in (MOSS, KREA2):
         data["prompt"] = text(kwargs, "prompt", 4000, required=strict).strip()
-        data["metadata"] = {"ratio": choice(kwargs, "ratio", MOSS_RATIOS)}
+        ratios = KREA2_RATIOS if kind == KREA2 else MOSS_RATIOS
+        data["metadata"] = {"ratio": choice(kwargs, "ratio", ratios)}
+        if kind == KREA2:
+            data["metadata"]["resolution"] = choice(kwargs, "resolution", KREA2_RES)
     if kind in (FLUX, RECRAFT):
         data["prompt"] = text(kwargs, "prompt", 10000, required=strict).strip()
     if kind == RECRAFT:
@@ -104,9 +111,13 @@ def encode_images(kind, images, body):
 
 
 def video_request(family, kwargs, strict=False):
-    if family in {"flash", "relay"}:
+    if family in {"flash", "relay", "aliyun"}:
         src = kwargs.get("video1")
         metadata = {}
+        model = {"flash": FLASH, "relay": RELAY, "aliyun": ALIYUN}[family]
+        if family == "aliyun":
+            slots(kwargs, "video", 1)
+            metadata["bitrate"] = number(kwargs, "bitrate", 1, 20, 10)
         if family == "relay":
             detail = kwargs.get("detail", 0.75)
             if type(detail) not in (int, float) or not 0.5 <= detail <= 1:
@@ -114,7 +125,7 @@ def video_request(family, kwargs, strict=False):
             metadata["detail"] = detail
         if strict and src is None:
             raise SeedanceAPIError("Connect one MP4 or MOV video")
-        return {"model": FLASH if family == "flash" else RELAY, "metadata": metadata}, {
+        return {"model": model, "metadata": metadata}, {
             "image": [], "video": [(1, src)] if src is not None else [], "audio": []}
     pix = family == "pixverse"
     data = {"model": choice(kwargs, "model", PIXVERSE if pix else VIVIX),
@@ -176,6 +187,13 @@ def prepare_video(family, kwargs):
              for index, image in refs["image"]]
     for index, video in refs["video"]:
         data, ext = video_to_bytes(video)
+        if family == "aliyun":
+            if ext not in {"mp4", "mov"} or len(data) > 1024 * 1000 * 1000:
+                raise SeedanceAPIError("Aliyun requires one MP4/MOV up to 1024 MB")
+            source = probe_video(data, ext)
+            w, h = source["width"], source["height"]
+            if min(w, h) < 360 or w * h > 3584000:
+                raise SeedanceAPIError("Aliyun requires a short edge >=360 px and at most 3,584,000 pixels")
         if family == "relay":
             validate_relay_source(data, ext)
         if family == "flash":

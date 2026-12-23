@@ -9,7 +9,7 @@ const schemas = process.argv.includes("--backend-schema") ? JSON.parse(fs.readFi
 let profiles = 0;
 for (const [file, key, capacity, fallbackModels] of contract.cases) {
     const aliases = schemas ? [key, `SeedanceConcurrent_${key}_Submit`].filter((name) => schemas[name])
-        : [key, ...(/^(Hitem3D|Meshy|Tripo)/.test(key) || key === "Kling_V4_Custom_Element" ? [] : [`SeedanceConcurrent_${key}_Submit`])];
+        : [key, ...(/^(Hitem3D|Meshy|Tripo)/.test(key) || ["Kling_V4_Custom_Element", "SubQ_Snap_1_3"].includes(key) ? [] : [`SeedanceConcurrent_${key}_Submit`])];
     for (const name of aliases) {
         let extension, id = 0;
         const frames = new Map();
