@@ -28,6 +28,36 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.35 - 2026-12-26
+
+Kling 4.5 multi-image references, Seedance 2.6 Global Flash, LLM and 19 standalone nodes
+
+### Kling 4.5 Preview · multi-image references
+
+- [Reference example](examples/kling-v4.5-preview-i2v-reference.json): select I2V → `generation_type = reference`. Connect 1–9 images in order. Each connection reveals the next socket. Refer to them as `Image 1`, `Image 2`, etc. Two images are still references in this mode. Choose the output aspect ratio separately.
+- Existing workflows default to `frame`: first frame required, last frame optional, aspect ratio follows the first frame. Both modes require a prompt. The new duration range is 4–45 seconds; old 3-second examples load at 4 seconds. Watermark is no longer sent.
+- [References → 480p draft → 1080p](examples/kling-v4.5-preview-draft-to-video-reference.json): conversion uses only the task ID from a successful 480p preview created on the same account within 14 days. To change references, generate another draft.
+
+Select the new models in the existing **Seedance 2.6** and **LLM API** nodes. Import any of the 28 examples, fill in the API configuration and replace the example media as needed. The 17 new image and video nodes also have concurrent submit variants.
+
+| Feature | Workflows |
+| --- | --- |
+| Seedance 2.6 Global Flash | [Text](examples/seedance-2.6-global-flash-t2v.json) · [Image](examples/seedance-2.6-global-flash-i2v.json) · [Multimodal](examples/seedance-2.6-global-flash-multi.json) |
+| Seedance 2.5 LowPrice | [Text](examples/seedance-2.5-lowprice-text.json) · [Image](examples/seedance-2.5-lowprice-image.json) · [Multimodal](examples/seedance-2.5-lowprice-reference.json) |
+| LLM API | [Kimi K3.2 Flash text](examples/llm-moonshotai-kimi-k3.2-flash-text.json) · [HY4.1 Flash text](examples/llm-tencent-hy4.1-flash-text.json) · [HY4.1 streaming vision](examples/llm-tencent-hy4.1-flash-vision.json) |
+| Image generation and editing | [MOSS Guanlan](examples/comfyui-moss-guanlan.json) · [Qwen 2511 try-on](examples/comfyui-qwen-2511-tryon.json) · [FLUX.2 Klein inpaint](examples/comfyui-flux-2-klein-inpaint.json) |
+| Multiple outputs | [Character card](examples/comfyui-character-card.json) · [Anime to photo](examples/comfyui-anime-to-photo.json) |
+| Speech | [IndexTTS2](examples/comfyui-indextts2.json) · [VoxCPM2](examples/comfyui-voxcpm2.json) |
+| H3 SelfLift | [Avatar](examples/comfyui-h3-selflift-avatar.json) · [Scene](examples/comfyui-h3-selflift-scene.json) · [Dual](examples/comfyui-h3-selflift-dual.json) · [MV](examples/comfyui-h3-selflift-mv.json) |
+| H3 video | [Audio](examples/comfyui-h3-audio.json) · [Character swap](examples/comfyui-h3-character-swap.json) · [Person swap](examples/comfyui-h3-person-swap.json) · [Standalone](examples/comfyui-h3-continue-standalone.json) · [Continue](examples/comfyui-h3-continue.json) |
+| Motion and depth | [Wan Dance](examples/comfyui-wan-animate-dance.json) · [Wan Motion](examples/comfyui-wan-animate-motion.json) · [DepthCrafter](examples/comfyui-depthcrafter.json) |
+
+- **Video:** Global Flash supports 480p, 720p and native1080p. Multimodal inputs appear progressively, up to 10 images, 5 videos and 5 audio clips. Seedance 2.5 LowPrice supports 720p for 4–30 seconds with text, up to 30 images and 10 audio clips. It does not accept video or first/last frames.
+- **Motion:** Enable `context_enabled` to connect the previous H3 clip to `previous_video`. Person Swap always takes its source in `video1` (640×360, audio track, 24 fps, matching duration). For H3 Character Swap or Wan Motion, use an unobstructed portrait and a single performer. Drawings may not be detected. Wan Dance requires 49 frames at 512×512 and 24 fps.
+- **Images:** Connect a 3:4 portrait before the garment for try-on. Inpaint uses a 1024×1024 image and mask; white is repainted, black is retained. Character Card saves the card, close-up and three-view sheet separately. Anime to Photo saves six results and a separate comparison.
+- **Chat and speech:** Kimi accepts text only; HY also supports images. Provide authorized voice and emotion samples in that order for IndexTTS2, or just a voice sample for VoxCPM2. Use 3–8 seconds per clip at 16–48 kHz and 1–48 characters of text.
+- **Timeouts:** New video nodes wait up to 180 seconds by default for the submission response. If no task ID arrives, check the dashboard before submitting again.
+
 ## v0.28.34 - 2026-12-24
 
 ### Tudou Drama, image and video, embeddings, speech and decisions
@@ -121,7 +151,7 @@ Examples leave the key blank. After importing, configure your API key and choose
 - **[Miaoshou shot splitting](examples/comfyui-miaoshou-segment-video.json)**: connect one MP4/MOV up to 120 seconds. Connect `clips` to Save Video to save all silent MP4 clips in source order. The node also returns URLs, local paths and a clip count. Each concurrent video slot carries all clips from its own job.
 - **PixVerse V7**: [text](examples/pixverse-v7-text.json), [first frame](examples/pixverse-v7-frame.json), and [mixed references](examples/pixverse-v7-reference.json). Supports 3–60 seconds, 480p through 2k, and up to 30 images, five videos and five audio references.
 - **Zhenzhen Ideogram 4.6**: [text](examples/zhenzhen-ideogram-4.6-text.json) and [image editing](examples/zhenzhen-ideogram-4.6-edit.json), with up to six image references and 1k/2k/4k. Separate from the existing Ideogram 4.6 nodes.
-- **Kling 4.5 Preview**: [text](examples/kling-v4.5-preview-t2v.json), [first and last frame](examples/kling-v4.5-preview-i2v.json), and [480p draft to HD](examples/kling-v4.5-preview-draft-to-video.json). The conversion takes the draft task ID, not a media URL. The last-frame-only request is documented but was rejected by the upstream provider during testing; use first and last frames for the verified workflow.
+- **Kling 4.5 Preview**: [text](examples/kling-v4.5-preview-t2v.json), [first and last frame](examples/kling-v4.5-preview-i2v.json), and [480p draft to HD](examples/kling-v4.5-preview-draft-to-video.json). The conversion takes the draft task ID, not a media URL. The first frame is required, the last frame optional. Select reference for multiple images.
 - **Suno**: `v6.1` is selectable without changing the existing `v6` default. The [example](examples/suno-v6.1-generation.json) saves both audio outputs. Twelve IDs were added to the LLM node. [Jev 1.14](examples/llm-typesafe-jev-1.14.json) uses synchronous structured decisions: use the prompt as the state and enter named questions in `decision_questions`.
 
 ## v0.28.26 - 2026-12-11

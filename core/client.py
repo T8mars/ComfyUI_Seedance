@@ -2130,7 +2130,7 @@ def _guess_audio_extension(url: str, content_type: str, fallback_format: str) ->
     fallback = str(fallback_format or "").strip().lower()
     if fallback == "ogg_opus":
         return "ogg"
-    if fallback in {"wav", "mp3", "m4a", "pcm", "ogg"}:
+    if fallback in {"wav", "mp3", "m4a", "pcm", "ogg", "flac"}:
         return fallback
 
     content_type = str(content_type or "").lower()

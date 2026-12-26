@@ -5,7 +5,7 @@ import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible }
 const KEY = "Seedance_LLM_API";
 const INSTALLED = Symbol("seedanceLLMUI");
 const DECISION = "typesafe/jev-1.14";
-const TEXT_ONLY = new Set(["glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
+const TEXT_ONLY = new Set(["moonshotai/kimi-k3.2-flash", "glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
     "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra", DECISION]);
 
 function refresh(node) {
@@ -19,7 +19,7 @@ function refresh(node) {
     if (budget?.options) {
         const max = linked || model === "zhenzhen/muse-glimmer-1.5" ? 943718
             : effort ? 128000
-            : model === "zhenzhen/gm-helium" ? 65536 : 32768;
+            : ["zhenzhen/gm-helium", "tencent/hy4.1-flash"].includes(model) ? 65536 : 32768;
         budget.options.max = max;
         if (budget.value > max) budget.value = max;
     }

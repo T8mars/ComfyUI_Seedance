@@ -26,6 +26,34 @@ def segment_workflow():
     w.write(spec.MIAOSHOU + ".json")
 
 
+def kling_workflows():
+    for name, mode, convert in (
+        (spec.KLING[0], "text", False), (spec.KLING[1], "frame", False),
+        (spec.KLING[2], "text", True), (spec.KLING[1] + "-reference", "reference", False),
+        (spec.KLING[2] + "-reference", "reference", True),
+    ):
+        w = Workflow()
+        reference = mode == "reference"
+        model = spec.KLING[0] if mode == "text" else spec.KLING[1]
+        label = {"text": "文生视频", "frame": "首尾帧", "reference": "多图参考"}[mode]
+        prompt = ("The performer in Image 1 holds the mug from Image 2, wearing the shirt from Image 3. Slow push-in."
+                  if reference else PROMPT)
+        start = w.generate(K_KEY, {"model": model, "prompt": prompt, "seconds": 4,
+            "resolution": "480p", "ratio": "16:9", "generation_type": "reference" if reference else "frame"},
+            title=f"Kling 4.5 Preview · {label} · 480p 样片")
+        refs = [("人物 · 图1", "studio_actor.png"), ("杯子 · 图2", START), ("服装 · 图3", "studio_shirt.png")] if reference else (
+            [("选择首帧", START), ("选择尾帧", END)] if mode == "frame" else [])
+        w.config["pos"] = [40, 40 + 310 * len(refs)]
+        for i, (title, filename) in enumerate(refs, 1):
+            w.connect(w.load("IMAGE", 40 + 310 * (i - 1), title, filename), 0, start, f"image{i}")
+        target = start
+        if convert:
+            target = w.generate(K_KEY, {"model": spec.KLING[2]}, pos=(1070, 60), title="继承样片 · task_id 转 1080p")
+            w.connect_widget(start, 2, target, "draft_task_id")
+        save_video(w, target, name, pos=(1710, 80) if convert else (1080, 80))
+        w.write(name + ".json")
+
+
 def main():
     segment_workflow()
     for mode in ("text","frame","reference"):
@@ -44,21 +72,7 @@ def main():
         save_video(w,node,f"pixverse-v7-{mode}")
         w.write(f"pixverse-v7-{mode}.json")
 
-    for i,model in enumerate(spec.KLING):
-        w = Workflow()
-        orig = spec.KLING[0] if i==2 else model
-        start = w.generate(K_KEY, {"model":orig,"prompt":PROMPT,"seconds":3,
-            "resolution":"480p","ratio":"16:9"}, title="Kling 4.5 Preview · 480p 样片")
-        if i==1:
-            w.config["pos"]=[40,650]
-            w.connect(w.load("IMAGE",40,"选择首帧",START),0,start,"image1")
-            w.connect(w.load("IMAGE",350,"选择尾帧",END),0,start,"image2")
-        target = start
-        if i==2:
-            target=w.generate(K_KEY,{"model":model},pos=(1070,60),title="用样片 task_id 转高清")
-            w.connect_widget(start,2,target,"draft_task_id")
-        save_video(w,target,model,pos=(1710,80) if i==2 else (1080,80))
-        w.write(model+".json")
+    kling_workflows()
 
     for mode in ("text","edit"):
         w = Workflow()

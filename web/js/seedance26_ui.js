@@ -50,8 +50,10 @@ function refresh(node, key) {
                 w.callback?.(w.value);
             }
         };
-        choices("resolution", global ? ["720p", "1080p", "4k", "native1080p", "native4k"]
-            : flash ? ["720p", "1080p"] : ["720p", "1080p", "4k"]);
+        choices("resolution", unknown ? ["720p", "1080p", "4k", "native1080p", "native4k", "480p"]
+            : global && flash ? ["720p", "480p", "native1080p"]
+            : global ? ["720p", "1080p", "4k", "native1080p", "native4k"]
+            : flash ? ["720p", "1080p", "480p"] : ["720p", "1080p", "4k"]);
         const type = "omni_reference_task_type";
         choices(type, global ? ["auto", "reference", "extend", "edit"] : ["auto", "reference", "extend"]);
         const task = multi && !unknown && !linked(type) ? widget(type)?.value : null;

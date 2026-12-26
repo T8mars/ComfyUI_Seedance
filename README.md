@@ -48,6 +48,36 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.35（2026-12-26）
+
+可灵 4.5 多图参考、Seedance 2.6 Global Flash、LLM 和 19 个独立节点
+
+### 可灵 4.5 Preview · 多图参考
+
+- [多图参考示例](examples/kling-v4.5-preview-i2v-reference.json)：选择图生视频模型，切换到 `generation_type = reference`，按顺序连接 1–9 张图，接完一张出现下一张。用「图1」「图2」或 `Image 1`、`Image 2` 指代素材。两张图也按参考图处理，可单独设置画幅。
+- 旧工作流默认 `frame`：首帧必填、尾帧可选，画幅跟随首帧。两种模式都需要提示词。新版支持 4–45 秒，原 3 秒示例加载时调至 4 秒，不再提交水印字段。
+- [多图参考 → 480p 样片 → 1080p 正片](examples/kling-v4.5-preview-draft-to-video-reference.json)：正片节点只接收同账号 14 天内成功的 480p 样片任务 ID，沿用样片参数和图片，不需要再次接图。要换参考图，请先生成新样片。
+
+在原 **Seedance 2.6** 和 **LLM API** 节点的模型下拉框中切换新模型。下表为 28 份工作流，导入后先填写 API 配置，按需替换示例素材。新增的 17 个图片和视频节点也可用「并发提交」。
+
+| 功能 | 示例工作流 |
+| --- | --- |
+| Seedance 2.6 Global Flash | [文生视频](examples/seedance-2.6-global-flash-t2v.json) · [图生视频](examples/seedance-2.6-global-flash-i2v.json) · [多模态参考](examples/seedance-2.6-global-flash-multi.json) |
+| Seedance 2.5 特价版 | [文生视频](examples/seedance-2.5-lowprice-text.json) · [图片参考](examples/seedance-2.5-lowprice-image.json) · [多模态参考](examples/seedance-2.5-lowprice-reference.json) |
+| LLM 对话 | [Kimi K3.2 Flash 文本](examples/llm-moonshotai-kimi-k3.2-flash-text.json) · [混元 4.1 Flash 文本](examples/llm-tencent-hy4.1-flash-text.json) · [混元流式识图](examples/llm-tencent-hy4.1-flash-vision.json) |
+| 图像生成与编辑 | [MOSS 观澜](examples/comfyui-moss-guanlan.json) · [Qwen 2511 试衣](examples/comfyui-qwen-2511-tryon.json) · [FLUX.2 Klein 局部重绘](examples/comfyui-flux-2-klein-inpaint.json) |
+| 多图输出 | [角色卡](examples/comfyui-character-card.json) · [动漫转真人](examples/comfyui-anime-to-photo.json) |
+| 语音 | [IndexTTS2](examples/comfyui-indextts2.json) · [VoxCPM2](examples/comfyui-voxcpm2.json) |
+| H3 SelfLift | [音频驱动角色](examples/comfyui-h3-selflift-avatar.json) · [人像与场景](examples/comfyui-h3-selflift-scene.json) · [双采样](examples/comfyui-h3-selflift-dual.json) · [三图音乐视频](examples/comfyui-h3-selflift-mv.json) |
+| H3 视频 | [音频驱动](examples/comfyui-h3-audio.json) · [角色替换](examples/comfyui-h3-character-swap.json) · [人物替换](examples/comfyui-h3-person-swap.json) · [独立生成](examples/comfyui-h3-continue-standalone.json) · [续写](examples/comfyui-h3-continue.json) |
+| 动作与深度 | [Wan 舞蹈迁移](examples/comfyui-wan-animate-dance.json) · [Wan 全身动作](examples/comfyui-wan-animate-motion.json) · [DepthCrafter](examples/comfyui-depthcrafter.json) |
+
+- **视频规格**：Global Flash 提供 480p、720p、native1080p。多模态模式按连接顺序展开，最多 10 张图、5 段视频、5 段音频。2.5 特价版为 720p、4–30 秒，仅支持文字、图片和音频参考（最多 30 图、10 音频），不能接视频或指定首尾帧。
+- **角色与动作**：H3 续写开启 `context_enabled` 后把上一段接到 `previous_video`，不要占用 `video1`。人物替换始终用 `video1` 接原片（640×360、有声、24 fps，时长与选择一致）。H3 角色替换和 Wan 全身动作请使用正脸清晰的人像和单人视频，插画可能无法识别；舞蹈迁移要求 512×512、24 fps、49 帧。
+- **图像**：试衣依次连接 3:4 人物照和服装图。局部重绘连接 1024×1024 图片与遮罩，白色重绘、黑色保留。角色卡分开保存整卡、特写、三视图；动漫转真人分别保存六张效果图与一张对比图。
+- **对话与语音**：Kimi 仅支持文本，混元可识图。IndexTTS2 按音色、情绪顺序连接两段已授权录音，VoxCPM2 只需音色。每段 3–8 秒、16–48 kHz；朗读文本 1–48 字符。
+- **超时处理**：新视频节点提交后默认等候响应 180 秒。若超时且未收到任务 ID，请先检查后台是否已创建任务，避免重复提交。
+
 ## v0.28.34（2026-12-24）
 
 ### 土豆文武短剧、图像与视频、文本向量、语音和图文决策
@@ -141,7 +171,7 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **[妙手视频镜头切分](examples/comfyui-miaoshou-segment-video.json)**：接入单条 MP4/MOV（最长 120 秒），将 `clips` 连接到「保存视频」，按原顺序逐段保存无声 MP4。可同时获取各段网址、本地路径与片段数。并发接收时，每路保留该任务的全部片段。
 - **PixVerse V7**：[文生](examples/pixverse-v7-text.json)、[首帧](examples/pixverse-v7-frame.json)、[混合参考](examples/pixverse-v7-reference.json)。支持 3–60 秒、480p 至 2k；混合参考最多 30 图、5 视频、5 音频。
 - **真真 Ideogram 4.6**：[文生](examples/zhenzhen-ideogram-4.6-text.json)、[图像编辑](examples/zhenzhen-ideogram-4.6-edit.json)。编辑最多六张参考图，支持 1k/2k/4k；与原 Ideogram 4.6 节点分开。
-- **可灵 4.5 Preview**：[文生](examples/kling-v4.5-preview-t2v.json)、[首尾帧](examples/kling-v4.5-preview-i2v.json)、[480p 样片转高清](examples/kling-v4.5-preview-draft-to-video.json)。转高清要连接样片的 `task_id`，不是视频链接。「仅尾帧」按文档实现，但本次上游拒绝了该组合，请优先用首尾帧。
+- **可灵 4.5 Preview**：[文生](examples/kling-v4.5-preview-t2v.json)、[首尾帧](examples/kling-v4.5-preview-i2v.json)、[480p 样片转高清](examples/kling-v4.5-preview-draft-to-video.json)。转高清要连接样片的 `task_id`，不是视频链接。首帧必填、尾帧可选；多图参考请切换为 reference。
 - **Suno**：现有支持版本选择的操作新增 `v6.1`，默认仍为 `v6`。[V6.1 工作流](examples/suno-v6.1-generation.json)连接两路音频保存。LLM 增加 12 个型号；[Jev 1.14](examples/llm-typesafe-jev-1.14.json)走同步结构化决策接口，`prompt` 是待判断状态，`decision_questions` 填问题 JSON。
 
 ## v0.28.26（2026-12-11）

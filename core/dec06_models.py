@@ -17,6 +17,7 @@ ALPHA_LIMITS_MP = {RMBG: 50, BEN3: 64}
 RELAY_DURATION_LIMITS = {(1920, 1080): {24: 26, 30: 21}, (1280, 720): {24: 60, 30: 48}}
 KANDINSKY = "comfyui-kandinsky-imagesr-2"
 KREA2 = "comfyui-moss-krea2"
+GUANLAN = "comfyui-moss-guanlan"
 KREA2_RATIOS = ["3:4", "1:1", "4:3", "16:9", "9:16"]
 KREA2_RES = ["1k", "2k", "4k"]
 ALIYUN = "aliyun-video-superres"
@@ -55,11 +56,11 @@ def image_request(kind, kwargs, strict=False):
     data = {"model": kind}
     cap = 10 if kind == FLUX else 1 if kind in (*ALPHA_LIMITS_MP, *UPSCALERS) else 0
     images = slots(kwargs, "image", cap)
-    if kind in (MOSS, KREA2):
+    if kind in (MOSS, KREA2, GUANLAN):
         data["prompt"] = text(kwargs, "prompt", 4000, required=strict).strip()
-        ratios = KREA2_RATIOS if kind == KREA2 else MOSS_RATIOS
+        ratios = MOSS_RATIOS if kind == MOSS else KREA2_RATIOS
         data["metadata"] = {"ratio": choice(kwargs, "ratio", ratios)}
-        if kind == KREA2:
+        if kind in (KREA2, GUANLAN):
             data["metadata"]["resolution"] = choice(kwargs, "resolution", KREA2_RES)
     if kind in (FLUX, RECRAFT):
         data["prompt"] = text(kwargs, "prompt", 10000, required=strict).strip()

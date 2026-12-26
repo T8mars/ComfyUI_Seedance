@@ -14,6 +14,9 @@ function sync(node, key) {
     const modelField = key === PIX ? "generation_type" : "model";
     const converted = inputs.some(s => s.name === modelField && s.link != null);
     const mode = converted ? null : widget(modelField)?.value;
+    const imageModel = converted || String(mode).endsWith("-i2v");
+    const generationLinked = inputs.some(s => s.name === "generation_type" && s.link != null);
+    const reference = imageModel && (converted || generationLinked || widget("generation_type")?.value === "reference");
     const tail = {image: 0, video: 0, audio: 0};
     const count = {image: 0, video: 0, audio: 0};
     for (const slot of inputs) {
@@ -30,14 +33,19 @@ function sync(node, key) {
         let visible = Number(index) <= tail[type] + 1;
         if (key === PIX && mode === "text") visible = false;
         if (key === PIX && mode === "frame") visible = slot.name === "image1";
-        if (key === KLING) visible = converted || String(mode).endsWith("-i2v");
+        if (key === KLING) visible = imageModel && (reference ? visible : Number(index) <= 2);
         setSeedanceInputVisible(node, slot, visible);
     }
     if (key === KLING) {
         const draft = String(mode).endsWith("-draft-to-video");
-        for (const name of ["prompt", "seconds", "resolution", "watermark"])
+        for (const name of ["prompt", "seconds", "resolution"])
             setSeedanceWidgetVisible(widget(name), !draft);
-        setSeedanceWidgetVisible(widget("ratio"), converted || String(mode).endsWith("-t2v"));
+        setSeedanceWidgetVisible(widget("watermark"), false);
+        setSeedanceWidgetVisible(widget("generation_type"), imageModel);
+        const ratio = widget("ratio");
+        if (Array.isArray(ratio?.options?.values) && ratio.options.values.includes("adaptive"))
+            ratio.options.values = ratio.options.values.filter(v => v !== "adaptive");
+        setSeedanceWidgetVisible(ratio, reference || String(mode).endsWith("-t2v"));
         setSeedanceWidgetVisible(widget("draft_task_id"), draft || converted);
     } else if (key === PIX) {
         const inferredFrame = mode === "auto" && count.image === 1 && count.video + count.audio === 0;
@@ -60,6 +68,14 @@ app.registerExtension({
             const previous = klass.prototype[hook];
             klass.prototype[hook] = function (...args) {
                 const result = previous?.apply(this, args);
+                if (key === KLING && hook === "onConfigure") {
+                    const seconds = this.widgets?.find(w => w.name === "seconds");
+                    if (seconds?.value === 3 && !this.inputs?.some(s => s.name === "seconds" && s.link != null)) {
+                        seconds.value = 4;
+                        app.extensionManager?.toast?.add?.({severity: "warn", summary: "Kling 4.5 Preview",
+                            detail: "新版最低时长为 4 秒，已将旧工作流的 3 秒调整为 4 秒。", life: 6000});
+                    }
+                }
                 queue(this, key);
                 return result;
             };
@@ -70,8 +86,9 @@ app.registerExtension({
         if (!keys.has(key)) return;
         if (!node[installed]) {
             node[installed] = true;
-            const w = node.widgets?.find(x => x.name === (key === PIX ? "generation_type" : "model"));
-            if (w && key !== IDEO) {
+            const watched = key === KLING ? ["model", "generation_type"] : key === PIX ? ["generation_type"] : [];
+            for (const w of node.widgets ?? []) {
+                if (!watched.includes(w.name)) continue;
                 const callback = w.callback;
                 w.callback = function (...args) {
                     const result = callback?.apply(this, args);

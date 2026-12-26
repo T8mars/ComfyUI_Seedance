@@ -3,6 +3,15 @@ import { originalSeedanceNodeName } from "./concurrent_node_ui.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
 const KEYS = new Set([
+    "Seedance_2_5_LowPrice",
+    "ComfyUI_Character_Card",
+    "ComfyUI_H3_SelfLift_Scene",
+    "ComfyUI_H3_Audio",
+    "ComfyUI_H3_Character_Swap",
+    "ComfyUI_H3_Continue",
+    "ComfyUI_H3_Person_Swap",
+    "ComfyUI_H3_SelfLift_MV",
+    "ComfyUI_Wan_Animate_Motion",
     "Minimax_H3_Tudou_Drama",
     "Minimax_H3_ComfyUI_CharSwap", "Minimax_H3_ComfyUI_Wuxi", "Minimax_H3_ComfyUI_Max_10020", "Minimax_H3_ComfyUI_Max_10021",
     "Minimax_H3_ComfyUI_Max_10020_Token", "Minimax_H3_ComfyUI_Max_10021_Token",
@@ -32,6 +41,27 @@ function refresh(node, key) {
             if (!values.includes(ratio.value) && !Object.hasOwn(ratio, "origType") && !node.inputs?.some((input) => input.name === "ratio" && input.link != null)) ratio.value = "auto";
         }
     }
+    if (key === "ComfyUI_H3_Continue" || key === "ComfyUI_H3_Person_Swap") {
+        const link = (name) => node.inputs?.some(i => i.name === name && i.link != null);
+        const previous = node.inputs?.find(i => i.name === "previous_video");
+        if (previous) setSeedanceInputVisible(node, previous, link("context_enabled") || !!widget("context_enabled")?.value);
+        const duration = widget("duration_seconds");
+        if (key === "ComfyUI_H3_Person_Swap" && duration && !link("duration_seconds")) {
+            const onlyFive = !link("resolution") && ["1.5MP", "2MP"].includes(widget("resolution")?.value);
+            duration.options ??= {};
+            duration.options.max = onlyFive ? 5 : 15;
+            if (onlyFive) duration.value = 5;
+        }
+    }
+    if (key === "ComfyUI_Wan_Animate_Motion") {
+        const cap = widget("frame_load_cap");
+        if (cap && !node.inputs?.some(i => i.name === "frame_load_cap" && i.link != null)) {
+            const linked = node.inputs?.some(i => i.name === "reference_resolution" && i.link != null);
+            cap.options ??= {};
+            cap.options.max = !linked && widget("reference_resolution")?.value === 640 ? 720 : 1080;
+            if (cap.value > cap.options.max) cap.value = cap.options.max;
+        }
+    }
     resizeSeedanceNode(node, 500);
 }
 
@@ -42,7 +72,7 @@ function install(node, key) {
         if (node.seedanceH3ComfyFrame != null) cancelAnimationFrame(node.seedanceH3ComfyFrame);
         node.seedanceH3ComfyFrame = requestAnimationFrame(() => { node.seedanceH3ComfyFrame = null; refresh(node, key); });
     };
-    for (const field of ["duration_mode", "resolution"]) {
+    for (const field of ["duration_mode", "resolution", "context_enabled", "reference_resolution"]) {
         const widget = node.widgets?.find((item) => item.name === field);
         if (!widget) continue;
         const previous = widget.callback;

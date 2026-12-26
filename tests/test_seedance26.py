@@ -19,7 +19,7 @@ class VideoContracts(unittest.TestCase):
     audio = {"waveform": torch.zeros((1, 1, 24000 * 2)), "sample_rate": 24000}
 
     def test_models_and_concurrent_preflight(self):
-        expected = {f"seedance-2.6-{tier}-{mode}" for tier in ("flash", "standard", "global-standard")
+        expected = {f"seedance-2.6-{tier}-{mode}" for tier in ("flash", "standard", "global-standard", "global-flash")
                     for mode in ("t2v", "i2v", "multi")}
         self.assertEqual(set(spec.MODELS), expected)
         for name, models in (("Seedance_2_6_Video", expected), ("Magi_2_Per_Task", {"magi-2-per-task"})):
@@ -74,6 +74,7 @@ class VideoContracts(unittest.TestCase):
 
     def test_caps_and_order(self):
         for model, caps in (("seedance-2.6-flash-multi", (10, 5, 5)), ("seedance-2.6-standard-multi", (30, 10, 10)),
+                            ("seedance-2.6-global-flash-multi", (10, 5, 5)),
                             ("seedance-2.6-global-standard-multi", (30, 10, 10)), (spec.MAGI, (10, 5, 3))):
             inputs = dict(model=model, prompt="A mug", seconds=30)
             for family, cap in zip(("image", "video", "audio"), caps):
@@ -200,4 +201,4 @@ class SpeechAndDecision(unittest.TestCase):
                 self.assertIn(found[-1], NODE_CLASS_MAPPINGS[node["type"]].INPUT_TYPES()["required"]["model"][0])
         self.assertEqual(set(found), {*spec.MODELS, spec.MAGI, "stepfun/stepaudio-3-asr-max",
                                       "stepfun/stepaudio-3-tts", "zhenzhen/gm-decision-latest"})
-        self.assertEqual(len(found), 16)
+        self.assertEqual(len(found), 19)

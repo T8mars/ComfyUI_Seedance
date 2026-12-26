@@ -81,7 +81,7 @@ from .core.client import (
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
 from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount, dec15_models, seedance26
-from .core import dec24_models as dec24
+from .core import dec24_models as dec24, studio_models as studio
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10328,6 +10328,9 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
 
     HTTPS_UPLOAD_ERROR = "FLUX 3.1 requires public HTTPS reference URLs"
 
+    def _submit_config(self, config):
+        return config
+
     def _execute_inner(self, **kwargs):
         body, media = self.prepare(kwargs)
         config = get_config(kwargs.get("api_config"))
@@ -10338,7 +10341,7 @@ class _LegacyReferenceVideo(SeedanceVideoNodeBase):
                 raise SeedanceAPIError(self.HTTPS_UPLOAD_ERROR)
             self._append_reference(body, field, url)
             self._update_progress(pbar, 15 * index / len(media))
-        task = submit_legacy_video_task(body, config, logger_prefix=self._log_prefix)
+        task = submit_legacy_video_task(body, self._submit_config(config), logger_prefix=self._log_prefix)
         self._update_progress(pbar, 20)
         final = poll_legacy_video_task(task, config, logger_prefix=self._log_prefix,
                                       on_progress=lambda value: self._update_progress(pbar, 20 + value * .75))
@@ -10487,38 +10490,42 @@ class Kling45Preview(_LegacyReferenceVideo):
 
     REQUIRE_HTTPS_UPLOADS = True
     HTTPS_UPLOAD_ERROR = "Kling 4.5 requires a public HTTPS reference URL"
+    SEEDANCE_EXPLICIT_CACHE_ONLY_SEED = True
 
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
             "model": (dec15_models.KLING, {"default": dec15_models.KLING[0]}),
             "prompt": ("STRING", {"default": "", "multiline": True}),
-            "seconds": ("INT", {"default": 5, "min": 3, "max": 45}),
+            "seconds": ("INT", {"default": 5, "min": 4, "max": 45}),
             "resolution": (dec15_models.KLING_RES, {"default": "1080p", "tooltip": "480p is a draft | 480p 为样片"}),
             "ratio": (dec15_models.KLING_RATIOS, {"default": "api_default"}),
             "watermark": ("BOOLEAN", {"default": False}),
         }, "optional": {
-            "image1": ("IMAGE", {"tooltip": "First frame | 首帧"}),
-            "image2": ("IMAGE", {"tooltip": "Last frame; use with first frame for upstream compatibility | 尾帧；建议与首帧一同使用"}),
+            "image1": ("IMAGE", {"tooltip": "First frame or Image 1 | 首帧或参考图 1（必填）"}),
+            "image2": ("IMAGE", {"tooltip": "Optional last frame or Image 2 | 可选尾帧或参考图 2"}),
             "api_config": ("SEEDANCE_CONFIG", {}),
             "skip_error": ("BOOLEAN", {"default": False}),
             "draft_task_id": ("STRING", {"default": "", "tooltip":
-                "Same-account completed 480p draft, valid 14 days. Connect its task_id, not its video URL. | 本账号 14 天内已完成的 480p 样片任务 ID。"}),
+                "Same-account completed 480p draft, valid 14 days. Connect its task_id, not its video URL. | 本账号 14 天内已完成的 480p 样片任务 ID，继承参考图和参数。"}),
+            # Append after all legacy widgets and keep api_config at socket 2.
+            "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff}),
+            "generation_type": (dec15_models.KLING_GENERATION_TYPES, {"default": "frame", "tooltip":
+                "frame：首帧必填，尾帧可选。reference：按顺序接入 1–9 张图，提示词用 图1、图2 或 Image 1、Image 2 引用。"}),
+            **{f"image{i}": ("IMAGE", {"tooltip": f"Image {i} | 参考图 {i}"})
+               for i in range(3, dec15_models.KLING_MAX_REFERENCES + 1)},
         }}
 
     @classmethod
     def VALIDATE_INPUTS(cls, strict=False, **kwargs):
         try:
+            # Linked inputs (including the draft task ID) are None during graph validation.
+            if not strict:
+                kwargs = {key: value for key, value in kwargs.items() if value is not None}
             dec15_models.kling_request(kwargs, strict)
         except SeedanceAPIError as exc:
             return str(exc)
         return True
-
-    def _append_reference(self, body, field, url):
-        if field == "image_with_roles":
-            body["metadata"][field] = [{"url": url, "role": "last_frame"}]
-        else:
-            super()._append_reference(body, field, url)
 
     prepare = staticmethod(dec15_models.kling_prepare)
 
@@ -10705,7 +10712,7 @@ class _ReferenceVideo26(_LegacyReferenceVideo):
 
 
 class Seedance26Video(_ReferenceVideo26):
-    """Seedance 2.6 Flash, Standard and Global Standard."""
+    """Seedance 2.6: domestic and Global, Standard and Flash."""
 
     def _append_reference(self, body, field, url):
         if not body["model"].endswith("-multi"):
@@ -18946,7 +18953,7 @@ class _Dec06Image(SeedanceImageNodeBase):
         if cls.MODEL in (s.FLUX, s.RECRAFT):
             required["aspect_ratio"] = ((["api_default", *s.FLUX_RATIOS], {"default": "api_default"})
                                         if cls.MODEL == s.FLUX else (s.RECRAFT_RATIOS, {"default": "1:1"}))
-        if cls.MODEL == s.KREA2:
+        if cls.MODEL in (s.KREA2, s.GUANLAN):
             required["ratio"] = (s.KREA2_RATIOS, {"default": "3:4"})
             required["resolution"] = (s.KREA2_RES, {"default": "1k"})
         if cls.MODEL == s.MOSS:
@@ -19121,6 +19128,257 @@ class PixVerseV6MaxVideo(_Dec06Video):
     FAMILY = "pixverse"
 
 
+def _studio_schema(model):
+    def integer(value, minimum, maximum, step=1, hint=""):
+        return "INT", {"default": value, "min": minimum, "max": maximum, "step": step, "tooltip": hint}
+
+    def select(values, default=None):
+        return values, {"default": default if default is not None else values[0]}
+
+    def flag(hint=""):
+        return "BOOLEAN", {"default": False, "tooltip": hint}
+
+    hints = {
+        studio.TRYON: "可留空使用默认换装指令；自定义指令最多 300 字符。",
+        studio.INPAINT: "描述透明区域要替换的内容，1–300 字符。白色遮罩表示重绘。",
+        studio.LOW25: "仅支持文生和参考模式，最多 30 张图、10 段音频，不支持视频和首尾帧。",
+        studio.INDEX: "朗读文本 1–48 字符。audio1 音色，audio2 情绪。请仅使用已授权的录音。",
+        studio.VOX: "朗读文本 1–48 字符。请仅使用已授权的音色参考。",
+    }
+    required, optional = {}, {}
+    if model in studio.CAPS:
+        counts = studio.CAPS[model]
+    else:
+        counts = (studio.IMAGE_COUNTS.get(model, 0), 0, studio.VOICE_COUNTS.get(model, 0))
+    mandatory = studio.required_inputs(model)
+    for family, count in zip(("image", "video", "audio"), counts):
+        for i in range(1, count + 1):
+            name = f"{family}{i}"
+            hint = studio.socket_hint(model, family, i)
+            (required if name in mandatory else optional)[name] = (family.upper(), {"tooltip": hint})
+    if model == studio.INPAINT:
+        required["mask"] = ("MASK", {"tooltip": "1024×1024；白色重绘，黑色保留。"})
+    if model not in (studio.CARD, studio.ANIME, studio.SWAP, studio.MOTION, studio.DANCE, studio.DEPTH):
+        required["prompt"] = ("STRING", {"default": "", "multiline": True, "tooltip": hints.get(model, "1–5000 字符")})
+    if model == studio.LOW25:
+        required.update(seconds=integer(5, 4, 30), resolution=select(["720p"]), ratio=select(studio.RATIOS[:2]))
+    if model in (studio.AUDIO, studio.SCENE):
+        scene = model == studio.SCENE
+        required.update(start_time=integer(0, 0, 59), end_time=integer(5, 1, 60, hint=(
+            "结束时间（秒），不是片段长度。最长 14 秒，1024p 最长 5 秒。" if scene else "结束时间（秒），最长截取 15 秒。")),
+            resolution=select(studio.SCENE_RES) if scene else select(studio.PIXELS, "1MP"), ratio=select(studio.RATIOS))
+        if not scene:
+            required["lip_sync"] = flag("开启纯口播对口型；关闭时生成自然动作。")
+    if model in (studio.CONTINUE, studio.PERSON):
+        optional["previous_video"] = ("VIDEO", {"tooltip": "上一段视频，4–5.4 秒、24 fps，需有音轨。"})
+        required.update(context_enabled=flag("开启时请连接 previous_video，参考视频编号不变。"),
+                        resolution=select(studio.PIXELS),
+                        duration_seconds=integer(5, 5, 15, 5, "5 / 10 / 15 秒。人物替换须与原视频等长。"))
+        if model == studio.CONTINUE:
+            required.update(action_enabled=flag("武戏或快速动作"), ratio=select(studio.RATIOS, "9:16"))
+        else:
+            required["source_compression"] = select(["0.5MP", "0.25MP"])
+    if model in (studio.AUDIO, studio.CONTINUE, studio.PERSON):
+        required["enhance_prompt"] = flag("由接口优化提示词，默认关闭。")
+    if model in (studio.SWAP, studio.MOTION):
+        swap = model == studio.SWAP
+        required.update(
+            reference_resolution=integer(400, 320, 640) if swap else integer(640, 320, 640, 160, "320 / 480 / 640"),
+            skip_first_frames=integer(0, 0, 2147483647, hint="按 24 fps 计，24 表示跳过 1 秒。"),
+            frame_load_cap=integer(120, 24, 720 if swap else 1080, hint="按 24 fps 计，不能超过跳过后的可用帧数。"))
+        if swap:
+            for key in ("jitter_model", "jitter_prompt", "landscape", "motion_restore"):
+                required[key] = flag()
+    optional.update(api_config=("SEEDANCE_CONFIG",), skip_error=("BOOLEAN", {"default": False}))
+    return {"required": required, "optional": optional}
+
+
+class _StudioVideo(_LegacyReferenceVideo):
+    REQUIRE_HTTPS_UPLOADS = True
+    HTTPS_UPLOAD_ERROR = "Reference uploads must return public HTTPS URLs"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _studio_schema(cls.MODEL)
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            studio.video_plan(cls.MODEL, kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _submit_config(self, config):
+        # Creation may wait for server-side media checks. Extend only the POST read
+        # timeout, never retry an ambiguous creation or slow down polling.
+        connect = config.get("timeout", 60)
+        read = max(connect, config.get("upload_timeout", 180))
+        return {**config, "timeout": (connect, read)}
+
+    def prepare(self, kwargs):
+        return studio.prepare_video(self.MODEL, kwargs)
+
+
+class _StudioSpeech(_AsyncAudioGeneration):
+    FORMAT = "flac"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _studio_schema(cls.MODEL)
+
+    @classmethod
+    def payload(cls, kwargs, strict=False):
+        return studio.voice_plan(cls.MODEL, kwargs, strict)
+
+    def attach_reference(self, body, kwargs, config):
+        encoded = [studio.encode_wav(self.MODEL, kwargs[name], {}) for name in studio.required_inputs(self.MODEL)]
+        urls = []
+        for i, data in enumerate(encoded, 1):
+            url = upload_media(data, f"audio{i}.wav", "audio/wav", config, logger_prefix=self.PREFIX)
+            if not nov21_models.public_url(url, https=True):
+                raise SeedanceAPIError("Voice reference must be a public HTTPS URL")
+            urls.append(url)
+        body["metadata"] = {"audio_urls": urls}
+
+
+class _StudioImage(_Dec06Image):
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _studio_schema(cls.MODEL)
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            studio.image_plan(cls.MODEL, kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _make_error_result(self, message):
+        out = super()._make_error_result(message)
+        out["result"] += tuple(out["result"][0] if kind == "IMAGE" else "[]" for kind in self.RETURN_TYPES[4:])
+        return out
+
+    def _execute_inner(self, **kwargs):
+        body, refs = studio.image_plan(self.MODEL, kwargs, True)
+        encoded = [(i, studio.encode_image(self.MODEL, i, pic, kwargs.get("mask"))) for i, pic in refs]
+        config = get_config(kwargs.get("api_config"))
+        pbar = _make_progress_bar(100)
+
+        def progress(value):
+            if pbar:
+                pbar.update_absolute(int(value), 100)
+
+        for i, data in encoded:
+            url = upload_media(data, f"image{i}.png", "image/png", config, logger_prefix=self._log_prefix)
+            if not nov21_models.public_url(url, https=True):
+                raise SeedanceAPIError("Image reference must be a public HTTPS URL")
+            body.setdefault("images", []).append(url)
+        task = submit_image_task(body, config, logger_prefix=self._log_prefix)
+        progress(20)
+        final = poll_image_task(task, config, on_progress=lambda n: progress(20 + n * .60),
+                                logger_prefix=self._log_prefix)
+        urls = extract_image_urls(final)
+        expected = {studio.ANIME: 7, studio.CARD: 3}.get(self.MODEL, 1)
+        if len(urls) != expected:
+            raise SeedanceAPIError(f"{self.MODEL}: expected {expected} image URLs, received {len(urls)}")
+        pictures = []
+        for url in urls:
+            pictures.append(download_image(url, logger_prefix=self._log_prefix))
+            progress(80 + 20 * len(pictures) / expected)
+        response = json.dumps(final, ensure_ascii=False)
+        first, extra = pictures[0], ()
+        if self.MODEL == studio.CARD:
+            extra = (pictures[1], pictures[2], json.dumps(urls))
+        elif self.MODEL == studio.ANIME:
+            first = torch.cat(pictures[:6], dim=0)
+            extra = (pictures[6], json.dumps(urls))
+        return {"ui": {"text": [urls[0], response]}, "result": (first, urls[0], task, response) + extra}
+
+
+class ComfyUIQwen2511TryOn(_StudioImage):
+    MODEL = studio.TRYON
+
+
+class ComfyUIIndexTTS2(_StudioSpeech):
+    MODEL = studio.INDEX
+    PREFIX = "ComfyUI_IndexTTS2"
+
+
+class ComfyUIVoxCPM2(_StudioSpeech):
+    MODEL = studio.VOX
+    PREFIX = "ComfyUI_VoxCPM2"
+
+
+class Seedance25LowPrice(_StudioVideo):
+    MODEL = studio.LOW25
+
+
+class ComfyUICharacterCard(_StudioImage):
+    MODEL = studio.CARD
+    RETURN_TYPES = (*_Dec06Image.RETURN_TYPES, "IMAGE", "IMAGE", "STRING")
+    RETURN_NAMES = ("card", "image_url", "task_id", "response", "face", "three_views", "urls_json")
+
+
+class ComfyUIH3SelfLiftAvatar(_StudioVideo):
+    MODEL = studio.AVATAR
+
+
+class ComfyUIH3SelfLiftScene(_StudioVideo):
+    MODEL = studio.SCENE
+
+
+class ComfyUIH3Audio(_StudioVideo):
+    MODEL = studio.AUDIO
+
+
+class ComfyUIH3CharacterSwap(_StudioVideo):
+    MODEL = studio.SWAP
+
+
+class ComfyUIH3Continue(_StudioVideo):
+    MODEL = studio.CONTINUE
+
+
+class ComfyUIH3PersonSwap(_StudioVideo):
+    MODEL = studio.PERSON
+
+
+class ComfyUIH3SelfLiftDual(_StudioVideo):
+    MODEL = studio.DUAL
+
+
+class ComfyUIH3SelfLiftMV(_StudioVideo):
+    MODEL = studio.MV
+
+
+class ComfyUIWanAnimateDance(_StudioVideo):
+    MODEL = studio.DANCE
+
+
+class ComfyUIWanAnimateMotion(_StudioVideo):
+    MODEL = studio.MOTION
+
+
+class ComfyUIAnimeToPhoto(_StudioImage):
+    MODEL = studio.ANIME
+    RETURN_TYPES = (*_Dec06Image.RETURN_TYPES, "IMAGE", "STRING")
+    RETURN_NAMES = ("photos", "image_url", "task_id", "response", "comparison", "urls_json")
+
+
+class ComfyUIFlux2KleinInpaint(_StudioImage):
+    MODEL = studio.INPAINT
+
+
+class ComfyUIMossGuanlan(_Dec06Image):
+    MODEL = dec06_models.GUANLAN
+
+
+class ComfyUIDepthCrafter(_StudioVideo):
+    MODEL = studio.DEPTH
+
+
 class MAITranscribe25:
     CATEGORY = "Seedance"
     FUNCTION = "execute"
@@ -19163,6 +19421,25 @@ class MAITranscribe25:
 
 
 NODE_CLASS_MAPPINGS = {
+    "ComfyUI_Qwen_2511_TryOn": ComfyUIQwen2511TryOn,
+    "ComfyUI_IndexTTS2": ComfyUIIndexTTS2,
+    "ComfyUI_VoxCPM2": ComfyUIVoxCPM2,
+    "Seedance_2_5_LowPrice": Seedance25LowPrice,
+    "ComfyUI_Character_Card": ComfyUICharacterCard,
+    "ComfyUI_H3_SelfLift_Avatar": ComfyUIH3SelfLiftAvatar,
+    "ComfyUI_H3_SelfLift_Scene": ComfyUIH3SelfLiftScene,
+    "ComfyUI_H3_Audio": ComfyUIH3Audio,
+    "ComfyUI_H3_Character_Swap": ComfyUIH3CharacterSwap,
+    "ComfyUI_H3_Continue": ComfyUIH3Continue,
+    "ComfyUI_H3_Person_Swap": ComfyUIH3PersonSwap,
+    "ComfyUI_H3_SelfLift_Dual": ComfyUIH3SelfLiftDual,
+    "ComfyUI_H3_SelfLift_MV": ComfyUIH3SelfLiftMV,
+    "ComfyUI_Wan_Animate_Dance": ComfyUIWanAnimateDance,
+    "ComfyUI_Wan_Animate_Motion": ComfyUIWanAnimateMotion,
+    "ComfyUI_Anime_To_Photo": ComfyUIAnimeToPhoto,
+    "ComfyUI_Flux_2_Klein_Inpaint": ComfyUIFlux2KleinInpaint,
+    "ComfyUI_Moss_Guanlan": ComfyUIMossGuanlan,
+    "ComfyUI_DepthCrafter": ComfyUIDepthCrafter,
     "Seedance_Embeddings": SeedanceEmbeddings,
     "SubQ_Snap_1_3": SubQSnap,
     "Inworld_STT": InworldSTT,
@@ -19413,6 +19690,25 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "ComfyUI_Qwen_2511_TryOn": "Qwen 2511 虚拟试衣",
+    "ComfyUI_IndexTTS2": "IndexTTS2 音色情绪克隆",
+    "ComfyUI_VoxCPM2": "VoxCPM2 单段语音克隆",
+    "Seedance_2_5_LowPrice": "Seedance 2.5 特价版",
+    "ComfyUI_Character_Card": "角色卡 · 特写与三视图",
+    "ComfyUI_H3_SelfLift_Avatar": "H3 SelfLift 音频驱动角色",
+    "ComfyUI_H3_SelfLift_Scene": "H3 SelfLift 音乐数字人 V4",
+    "ComfyUI_H3_Audio": "H3 音频驱动视频",
+    "ComfyUI_H3_Character_Swap": "H3 视频角色替换",
+    "ComfyUI_H3_Continue": "H3 视频续写",
+    "ComfyUI_H3_Person_Swap": "H3 人物替换",
+    "ComfyUI_H3_SelfLift_Dual": "H3 SelfLift 双采样视频",
+    "ComfyUI_H3_SelfLift_MV": "H3 SelfLift 三图音乐视频",
+    "ComfyUI_Wan_Animate_Dance": "Wan Animate 舞蹈迁移",
+    "ComfyUI_Wan_Animate_Motion": "Wan Animate 全身动作",
+    "ComfyUI_Anime_To_Photo": "动漫转真人 · 六张效果图和对比图",
+    "ComfyUI_Flux_2_Klein_Inpaint": "FLUX.2 Klein 局部重绘",
+    "ComfyUI_Moss_Guanlan": "MOSS 观澜融合 文生图",
+    "ComfyUI_DepthCrafter": "DepthCrafter 深度视频",
     "Seedance_Embeddings": "Seedance 文本向量 Embeddings",
     "SubQ_Snap_1_3": "SubQ Snap 1.3 图文决策",
     "Inworld_STT": "Inworld STT 1.5 语音转写",

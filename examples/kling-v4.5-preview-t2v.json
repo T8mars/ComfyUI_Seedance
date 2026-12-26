@@ -9,7 +9,7 @@
       "type": "Seedance_Config",
       "pos": [
         40,
-        350
+        40
       ],
       "size": [
         300,
@@ -70,6 +70,48 @@
           "type": "SEEDANCE_CONFIG",
           "shape": 7,
           "link": 1
+        },
+        {
+          "name": "image3",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "image4",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "image5",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "image6",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "image7",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "image8",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "image9",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
         }
       ],
       "outputs": [
@@ -103,16 +145,17 @@
       "widgets_values": [
         "kling-v4.5-preview-t2v",
         "A red ceramic mug on a table, soft daylight, subtle camera push, no words.",
-        3,
+        4,
         "480p",
         "16:9",
         false,
         false,
         "",
         0,
-        "fixed"
+        "fixed",
+        "frame"
       ],
-      "title": "Kling 4.5 Preview · 480p 样片"
+      "title": "Kling 4.5 Preview · 文生视频 · 480p 样片"
     },
     {
       "id": 3,

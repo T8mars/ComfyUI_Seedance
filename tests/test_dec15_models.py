@@ -10,7 +10,7 @@ import torch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT.parent))
-from ComfyUI_Seedance import NODE_CLASS_MAPPINGS as registry, nodes
+from ComfyUI_Seedance import NODE_CLASS_MAPPINGS as registry, nodes, concurrent_nodes
 from ComfyUI_Seedance.core import dec15_models as m, llm
 from ComfyUI_Seedance.core.client import SeedanceAPIError
 
@@ -65,16 +65,56 @@ class Dec15ContractTests(unittest.TestCase):
                                 "prompt":"omitted","ratio":"16:9","watermark":True,"seconds":5},True)
         self.assertEqual(d,{"model":m.KLING[2],"metadata":{"draft_task_id":"task_fixture"}})
         self.assertFalse(refs)
-        self.assertNotIn("ratio",m.kling_prepare({"model":m.KLING[1],"image1":PIC,"image2":PIC,"ratio":"1:1"})[0]["metadata"])
-        body,parts=m.kling_prepare({"model":m.KLING[1],"image2":PIC})
-        self.assertEqual(parts[0][0],"image_with_roles")
-        registry["Kling_V4_5_Preview"]()._append_reference(body,parts[0][0],"https://example.test/end.png")
-        self.assertEqual(body["metadata"]["image_with_roles"],[{"url":"https://example.test/end.png","role":"last_frame"}])
+        cls = registry["Kling_V4_5_Preview"]
+        self.assertIs(cls.VALIDATE_INPUTS(model=m.KLING[2],draft_task_id=None), True)
+        with self.assertRaises(SeedanceAPIError):
+            concurrent_nodes._preflight_original_inputs(cls,dict(model=m.KLING[2],draft_task_id=None))
+        frame = {"model":m.KLING[1], "prompt":"Pan left", "image1":PIC, "image2":PIC, "ratio":"1:1"}
+        body,parts=m.kling_prepare(frame)
+        self.assertEqual(body["metadata"], {"generation_type":"frame", "resolution":"1080p"})
+        self.assertEqual([p[:2] for p in parts], [("images","image1.png"),("images","image2.png")])
         for args in ({"model":m.KLING[2],"draft_task_id":"https://invalid.test/draft"},
-            {"model":m.KLING[2],"draft_task_id":"abc","image1":PIC},{"model":m.KLING[1],"image1":SMALL},
-            {"model":m.KLING[0],"seconds":46,"prompt":"x"},{"model":m.KLING[0],"prompt":"汉"*22001}):
+                     {"model":m.KLING[2],"draft_task_id":"abc","image1":PIC}, dict(frame, image1=None),
+                     dict(frame, prompt=" "), dict(frame,image3=PIC), dict(frame,seconds=3),
+                     {"model":m.KLING[0],"seconds":46,"prompt":"x"},{"model":m.KLING[0],"prompt":"汉"*22001}):
             with self.subTest(args=list(args)),self.assertRaises(SeedanceAPIError):
                 m.kling_prepare(args)
+        self.assertEqual(m.pix_request({"prompt":"still", "seconds":3}, True)[0]["seconds"], "3")
+
+    def test_kling_reference_order_slots_and_metadata(self):
+        cls = registry["Kling_V4_5_Preview"]
+        optional = cls.INPUT_TYPES()["optional"]
+        self.assertEqual(list(optional)[:7], ["image1","image2","api_config","skip_error","draft_task_id","seed","generation_type"])
+        self.assertEqual(optional["generation_type"][1]["default"], "frame")
+        self.assertEqual([k for k in optional if k.startswith("image")], [f"image{i}" for i in range(1,10)])
+        for n in (1, 2, 3, 9):
+            args=dict(model=m.KLING[1],prompt=f"图1 + Image {n}",generation_type="reference",
+                      seconds=4,resolution="480p",ratio="9:16",watermark=True,seed=12)
+            args.update({f"image{i}":SMALL for i in range(n,0,-1)})
+            concurrent_nodes._preflight_original_inputs(cls,args)
+            with (patch.object(nodes,"get_config",return_value=CONF),
+                  patch.object(nodes,"upload_media",side_effect=lambda data,name,*a,**kw: "https://example.test/"+name),
+                  patch.object(nodes,"submit_legacy_video_task",return_value="fixture") as submit,
+                  patch.object(nodes,"poll_legacy_video_task",return_value={"result_url":"https://example.test/out.mp4"}),
+                  patch.object(nodes,"download_video",return_value="video")):
+                cls().execute(**args)
+                self.assertEqual(submit.call_args.args[0], {
+                    "model":m.KLING[1], "prompt":args["prompt"], "seconds":"4",
+                    "images":[f"https://example.test/image{i}.png" for i in range(1,n+1)],
+                    "metadata":{"generation_type":"reference", "resolution":"480p","ratio":"9:16"}})
+
+    def test_kling_reference_rejections_before_upload(self):
+        cls=registry["Kling_V4_5_Preview"]
+        valid=dict(model=m.KLING[1],generation_type="reference",image1=PIC,prompt="图1",seconds=45)
+        for update in (dict(image1=None),dict(image3=PIC),dict(prompt="图2"),dict(prompt="Image 0"),
+                       dict(prompt="Image 10"),dict(image10=PIC),dict(prompt=""),dict(generation_type="other")):
+            with self.subTest(fields=list(update)),self.assertRaises(SeedanceAPIError):
+                concurrent_nodes._preflight_original_inputs(cls, {**valid, **update})
+        self.assertIs(cls.VALIDATE_INPUTS(model=m.KLING[1],generation_type="reference",prompt="图9"), True)
+        with patch.object(nodes,"upload_media") as upload:
+            with self.assertRaisesRegex(SeedanceAPIError,"32 million"):
+                cls()._execute_inner(**dict(valid,image2=torch.zeros(1,1,1,3).expand(1,4001,8000,3)))
+            upload.assert_not_called()
 
     def test_ideogram_edit_uses_distinct_model_and_preserves_order(self):
         image=registry["Zhenzhen_Ideogram_4_6"]()
@@ -120,7 +160,8 @@ class Dec15ContractTests(unittest.TestCase):
     def test_examples_are_credential_free_and_jev_choice_is_parseable(self):
         models = llm.DEC15_MODELS
         names=[f"llm-{name.replace('/','-')}.json" for name in models]
-        names.extend([m+f".json" for m in m.KLING])
+        names.extend([model+".json" for model in m.KLING])
+        names.extend([model+"-reference.json" for model in m.KLING[1:]])
         names.extend(["pixverse-v7-text.json","pixverse-v7-frame.json","pixverse-v7-reference.json",
                       "zhenzhen-ideogram-4.6-text.json","zhenzhen-ideogram-4.6-edit.json","suno-v6.1-generation.json"])
         names.append("comfyui-miaoshou-segment-video.json")
@@ -133,7 +174,7 @@ class Dec15ContractTests(unittest.TestCase):
                 self.assertEqual(port["link"],link)
                 self.assertIn(port["type"],(type_,"*"))
                 self.assertIn(link,by_id[o]["outputs"][oi]["links"])
-        self.assertEqual(len(names),22)
+        self.assertEqual(len(names),24)
 
     def test_segment_validate_before_upload(self):
         cls = nodes.MiaoshouSegmentVideo

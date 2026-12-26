@@ -8,7 +8,7 @@ from .kling_v4 import probe_video
 from .ltx_flux31 import video_media
 from .nov21_models import audio_bytes, boolean, choice, image_bytes, text
 
-MODELS = [f"seedance-2.6-{tier}-{mode}" for tier in ("flash", "standard", "global-standard")
+MODELS = [f"seedance-2.6-{tier}-{mode}" for tier in ("flash", "standard", "global-standard", "global-flash")
           for mode in ("t2v", "i2v", "multi")]
 LOWPRICE = "seedance-2.6-lowprice"
 FLASH_LOWPRICE = "seedance-2.6-flash-lowprice"
@@ -19,7 +19,7 @@ LIMITS = {"image": 30, "video": 10, "audio": 10}
 FLASH_LIMITS = {"image": 10, "video": 5, "audio": 5}
 MAGI_LIMITS = {"image": 10, "video": 5, "audio": 3}
 RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
-RESOLUTIONS = ["720p", "1080p", "4k", "native1080p", "native4k"]
+RESOLUTIONS = ["720p", "1080p", "4k", "native1080p", "native4k", "480p"]
 TASK_TYPES = ["auto", "reference", "extend", "edit"]
 
 
@@ -38,7 +38,14 @@ def request(kwargs, strict=False, *, magi=False):
         if mode == "multi" and not any(refs.values()):
             raise SeedanceAPIError("Multi requires at least one reference")
     prompt = text(kwargs, "prompt", maximum=15000 if magi else None, required=strict).strip()
-    allowed = ["1080p"] if magi else (RESOLUTIONS[:2] if flash else RESOLUTIONS)
+    if magi:
+        allowed = ["1080p"]
+    elif flash and overseas:
+        allowed = ["720p", "480p", "native1080p"]
+    elif flash:
+        allowed = ["720p", "1080p", "480p"]
+    else:
+        allowed = [value for value in RESOLUTIONS if value != "480p"]
     resolution = choice(kwargs, "resolution", allowed)
     if not overseas:
         # Domestic standard accepts the native names as aliases, not additional output tiers.

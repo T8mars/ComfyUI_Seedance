@@ -44,13 +44,15 @@ MODELS = [
     "zhenzhen/muse-glimmer-1.5",
     "zhenzhen-sn-5.6",
     "zhenzhen-op-5.6",
+    "moonshotai/kimi-k3.2-flash",
+    "tencent/hy4.1-flash",
 ]
 EFFORT_MODELS = {"zhenzhen-sn-5.6", "zhenzhen-op-5.6"}
 EFFORTS = ["api_default", "low", "medium", "high"]
-OUTPUT_LIMITS = {"zhenzhen/gm-helium": 65536, "zhenzhen/muse-glimmer-1.5": 943718,
+OUTPUT_LIMITS = {"tencent/hy4.1-flash": 65536, "zhenzhen/gm-helium": 65536, "zhenzhen/muse-glimmer-1.5": 943718,
                  "zhenzhen-sn-5.6": 128000, "zhenzhen-op-5.6": 128000}
 MAX_OUTPUT_TOKENS = max(OUTPUT_LIMITS.values())
-TEXT_ONLY = {"glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
+TEXT_ONLY = {"moonshotai/kimi-k3.2-flash", "glm-5.3", "zhenzhen/g6.3-astra-lowprice", "zhenzhen/solar-mini-4.5",
              "zhenzhen/ergo-1.0", "zhenzhen/nemotron-3-ultra"}
 _catalog_cache = {}
 _catalog_lock = threading.Lock()
