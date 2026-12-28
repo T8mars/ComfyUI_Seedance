@@ -195,11 +195,12 @@ function normalizeFriendlyWidgets(node, versionSpec) {
     }
 }
 
-function migrateLegacyWidgetValues(config, seedControl) {
+function migrateLegacyWidgetValues(config) {
     const values = config?.widgets_values;
     if (!Array.isArray(values)) {
-        return;
+        return false;
     }
+    const savedCount = values.length;
     const at = (index) => String(values[index] ?? "");
     if (LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX))
         || (values.length < CURRENT_WIDGET_VALUE_COUNT && !LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX + 1)))) {
@@ -207,7 +208,23 @@ function migrateLegacyWidgetValues(config, seedControl) {
     }
     if (values.length === CURRENT_WIDGET_VALUE_COUNT - 1 && !SEED_CONTROL_VALUES.has(at(SEED_CONTROL_WIDGET_INDEX))) {
         // Existing examples already have custom_size, but predate the serialized seed control.
-        values.splice(SEED_CONTROL_WIDGET_INDEX, 0, seedControl ?? "randomize");
+        values.splice(SEED_CONTROL_WIDGET_INDEX, 0, "randomize");
+    }
+    return values.length !== savedCount;
+}
+
+function restoreWidgetValues(node, values) {
+    // ComfyUI fills the widgets before onConfigure runs, so a repaired list has to be applied again.
+    let index = 0;
+    for (const widget of node.widgets ?? []) {
+        if (widget.serialize === false) {
+            continue;
+        }
+        if (index >= values.length) {
+            break;
+        }
+        widget.value = values[index];
+        index += 1;
     }
 }
 
@@ -330,7 +347,9 @@ app.registerExtension({
         const originalOnConfigure = nodeType.prototype.onConfigure;
         nodeType.prototype.onConfigure = function () {
             this.seedanceMidjourneyAllowedOperations = allowedOperations;
-            migrateLegacyWidgetValues(arguments[0], widgetByName(this, "control_after_generate")?.value);
+            if (migrateLegacyWidgetValues(arguments[0])) {
+                restoreWidgetValues(this, arguments[0].widgets_values);
+            }
             this.seedanceMidjourneyConfiguring = true;
             try {
                 const result = originalOnConfigure?.apply(this, arguments);

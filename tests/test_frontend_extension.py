@@ -43,6 +43,16 @@ class FrontendExtensionTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_midjourney_legacy_workflows_restore_every_widget(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is unavailable")
+        result = subprocess.run(
+            [node, str(PLUGIN_ROOT / "tests" / "midjourney_legacy_widgets_ui.mjs")],
+            capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_package_exposes_web_directory(self):
         self.assertEqual(ComfyUI_Seedance.WEB_DIRECTORY, "./web")
 
@@ -246,7 +256,8 @@ class FrontendExtensionTests(unittest.TestCase):
             'wrapRefreshWidget(this, "modal_mode")',
             'wrapRefreshWidget(this, "size")',
             "normalizeFriendlyWidgets(this, versionSpec)",
-            'migrateLegacyWidgetValues(arguments[0], widgetByName(this, "control_after_generate")?.value)',
+            "if (migrateLegacyWidgetValues(arguments[0]))",
+            "restoreWidgetValues(this, arguments[0].widgets_values)",
             "values.splice(CUSTOM_SIZE_WIDGET_INDEX, 0, \"\")",
             'fields.delete("custom_size")',
             'widget.value = "custom"',
