@@ -1,12 +1,7 @@
 import { app } from "../../../scripts/app.js";
+import { belongsToSeedancePlugin } from "./plugin_module.js";
 
-const PLUGIN_MODULE = "custom_nodes.ComfyUI_Seedance";
 const CONTROL_VALUES = new Set(["fixed", "increment", "decrement", "randomize"]);
-
-function belongsToSeedancePlugin(nodeData) {
-    const pythonModule = String(nodeData.python_module ?? "");
-    return pythonModule === PLUGIN_MODULE || pythonModule.startsWith(`${PLUGIN_MODULE}.`);
-}
 
 function seedControlWidget(node) {
     const seed = node.widgets?.find((widget) => widget.name === "seed");

@@ -14,7 +14,7 @@ for (const [file, key, capacity, fallbackModels] of contract.cases) {
         let extension, id = 0;
         const frames = new Map();
         const context = vm.createContext({
-            ...helpers, originalSeedanceNodeName, resizeSeedanceNode() {},
+            ...helpers, originalSeedanceNodeName, resizeSeedanceNode() {}, belongsToSeedancePlugin: () => true,
             setWidgetVisible: helpers.setSeedanceWidgetVisible, setInputVisible: helpers.setSeedanceInputVisible,
             app: { registerExtension(value) { extension = value; } },
             requestAnimationFrame(callback) { frames.set(++id, callback); return id; },

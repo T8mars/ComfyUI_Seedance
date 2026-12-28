@@ -53,6 +53,16 @@ class FrontendExtensionTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_plugin_module_check_follows_the_installed_folder_name(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is unavailable")
+        result = subprocess.run(
+            [node, str(PLUGIN_ROOT / "tests" / "plugin_module_ui.mjs")],
+            capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_package_exposes_web_directory(self):
         self.assertEqual(ComfyUI_Seedance.WEB_DIRECTORY, "./web")
 
@@ -62,7 +72,7 @@ class FrontendExtensionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         required_fragments = (
-            'const PLUGIN_MODULE = "custom_nodes.ComfyUI_Seedance"',
+            'import { belongsToSeedancePlugin } from "./plugin_module.js"',
             'const API_KEY_BUTTON_LABEL = "获取平价版APIKEY"',
             'const API_KEY_SIGNUP_URL = "https://api.seedance.nz/sign-up?aff=5f4w"',
             'new Set(["Seedance_Config", "Seedance_Save_GIF"])',

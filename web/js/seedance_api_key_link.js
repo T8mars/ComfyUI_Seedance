@@ -5,8 +5,8 @@ import {
     setSeedanceInputVisible,
     setSeedanceWidgetVisible,
 } from "./dynamic_widget_ui.js";
+import { belongsToSeedancePlugin } from "./plugin_module.js";
 
-const PLUGIN_MODULE = "custom_nodes.ComfyUI_Seedance";
 const API_KEY_BUTTON_LABEL = "获取平价版APIKEY";
 const API_KEY_SIGNUP_URL = "https://api.seedance.nz/sign-up?aff=5f4w";
 const EXCLUDED_NODE_NAMES = new Set(["Seedance_Config", "Seedance_Save_GIF"]);
@@ -156,11 +156,6 @@ function scheduleSeedance25Refresh(node) {
         }
         refreshSeedance25Node(node);
     });
-}
-
-function belongsToSeedancePlugin(nodeData) {
-    const pythonModule = String(nodeData.python_module ?? "");
-    return pythonModule === PLUGIN_MODULE || pythonModule.startsWith(`${PLUGIN_MODULE}.`);
 }
 
 app.registerExtension({

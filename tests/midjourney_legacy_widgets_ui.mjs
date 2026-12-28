@@ -10,7 +10,7 @@ const load = (file) => vm.runInNewContext(
     {
         app: { registerExtension(ext) { extensions[file] = ext; } },
         originalSeedanceNodeName, setInputVisible: setSeedanceInputVisible,
-        setWidgetVisible: setSeedanceWidgetVisible, resizeSeedanceNode() {},
+        setWidgetVisible: setSeedanceWidgetVisible, resizeSeedanceNode() {}, belongsToSeedancePlugin: () => true,
     },
 );
 const FILES = ["midjourney_action_ui.js", "seed_control_ui.js"];
@@ -60,7 +60,7 @@ for (const order of [FILES, [...FILES].reverse()]) {
             }
         }
         const data = {
-            name, python_module: "custom_nodes.ComfyUI_Seedance",
+            name,
             input: { required: { seed: ["INT", { control_after_generate: true }], version: [["8.2", "unset"], {}] } },
         };
         for (const file of order) await extensions[file].beforeRegisterNodeDef(Node, data);
