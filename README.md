@@ -50,6 +50,11 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.37（2026-12-28）
+
+- 修复通过 Comfy Registry 安装后，生成节点不显示「获取平价版APIKEY」按钮的问题。现在按实际安装目录识别插件，不再要求目录名为 `ComfyUI_Seedance`。
+- 同步修复非默认目录下旧工作流的种子控件兼容逻辑。无需改名或重建工作流；更新后请重启 ComfyUI，并强制刷新浏览器。
+
 ## v0.28.36（2026-12-28）
 
 - Nano Banana 3 标准版和低价版新增 `background`。选择 `transparent` 可直接保存透明 PNG，普通节点另提供遮罩和原图路径。并发接收保留透明通道；旧工作流默认仍为 `opaque`。

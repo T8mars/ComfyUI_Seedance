@@ -30,6 +30,11 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.37 - 2026-12-28
+
+- Restored the API key button on generation nodes installed through Comfy Registry. The extension now detects the installed folder instead of requiring the name `ComfyUI_Seedance`.
+- Restored legacy seed-control handling for non-default folder names. Restart ComfyUI and hard-refresh the browser after updating. No folder renaming or workflow edits are needed.
+
 ## v0.28.36 - 2026-12-28
 
 - Nano Banana 3 Standard and Lowprice now support `background=transparent`. Save RGBA PNGs directly, including from the concurrent collector. Regular nodes also return a mask and the original file path. Existing workflows default to `opaque`.
