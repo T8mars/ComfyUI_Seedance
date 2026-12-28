@@ -220,8 +220,11 @@ class MidjourneyActionSpecTests(unittest.TestCase):
             for node in workflow["nodes"]:
                 if node["type"] != "Midjourney_Multi_Action":
                     continue
-                values = node["widgets_values"]
+                values = list(node["widgets_values"])
                 with self.subTest(workflow=path.name, node=node["id"]):
+                    self.assertEqual(
+                        values.pop(required_names.index("seed") + 1), "fixed"
+                    )
                     self.assertEqual(values[indexes["speed"]], "relax")
                     self.assertEqual(values[indexes["size"]], "1:1")
                     self.assertEqual(values[indexes["quality"]], "1")

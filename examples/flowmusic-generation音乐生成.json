@@ -114,9 +114,9 @@
         "mp3",
         "modern",
         0,
+        "fixed",
         "",
-        false,
-        "fixed"
+        false
       ],
       "title": "Flow Music - flowmusic-generation"
     },

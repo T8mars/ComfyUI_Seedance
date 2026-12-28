@@ -92,7 +92,10 @@ def widget_values(operation, overrides=None):
         "batch_size": 1,
     })
     values.update(overrides or {})
-    return [values[name] for name in REQUIRED_WIDGETS] + [False]
+    widgets = [values[name] for name in REQUIRED_WIDGETS] + [False]
+    # ComfyUI stores the "control after generate" value right after the seed.
+    widgets.insert(REQUIRED_WIDGETS.index("seed") + 1, "fixed")
+    return widgets
 
 
 def config_node(node_id, x, y):

@@ -1,3 +1,4 @@
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -35,6 +36,34 @@ class GenerationSeedControlTests(unittest.TestCase):
                     or (required_seed is None and list(inputs["optional"])[-1] == "seed"),
                 )
         self.assertEqual(generation_count, 186)
+
+    def test_example_workflows_match_the_widget_order(self):
+        controls = {"fixed", "increment", "decrement", "randomize"}
+        primitives = {"INT", "FLOAT", "STRING", "BOOLEAN"}
+        for path in sorted((PACKAGE_ROOT / "examples").glob("*.json")):
+            workflow = json.loads(path.read_text(encoding="utf-8"))
+            for node in workflow["nodes"]:
+                node_class = nodes.NODE_CLASS_MAPPINGS.get(node["type"])
+                values = node.get("widgets_values")
+                if node_class is None or not isinstance(values, list):
+                    continue
+                inputs = node_class.INPUT_TYPES()
+                widgets = []
+                for section in ("required", "optional"):
+                    for name, spec in inputs.get(section, {}).items():
+                        options = spec[1] if len(spec) > 1 else {}
+                        if options.get("forceInput"):
+                            continue
+                        if not isinstance(spec[0], list) and spec[0] not in primitives:
+                            continue
+                        widgets.append((name, spec[0]))
+                        if options.get("control_after_generate"):
+                            widgets.append(("control_after_generate", controls))
+                # Values missing at the end fall back to their defaults.
+                for (name, choices), value in zip(widgets, values):
+                    if isinstance(choices, (list, set)):
+                        with self.subTest(workflow=path.name, node=node["id"], widget=name):
+                            self.assertIn(value, choices)
 
     def test_config_node_does_not_gain_seed_or_cache_policy(self):
         inputs = nodes.SeedanceConfig.INPUT_TYPES()

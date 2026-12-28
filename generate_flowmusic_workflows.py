@@ -111,9 +111,9 @@ def flow_widgets(operation):
         "mp3",
         "modern",
         0,
+        "fixed",
         "",
         False,
-        "fixed",
     ]
 
 

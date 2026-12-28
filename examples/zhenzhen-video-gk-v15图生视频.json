@@ -148,6 +148,7 @@
         "adaptive",
         "",
         -1,
+        "fixed",
         false
       ]
     },

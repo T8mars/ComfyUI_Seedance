@@ -151,9 +151,10 @@
         "animate the reference image with premium cinematic motion, realistic depth, soft atmosphere, stable subject identity",
         "8",
         "720p",
-        "adaptive",
+        "16:9",
         "",
         -1,
+        "fixed",
         false
       ]
     },

@@ -151,9 +151,10 @@
         "bring the reference image to life with smooth motion, natural lighting changes, subtle handheld camera movement",
         "8",
         "720p",
-        "adaptive",
+        "16:9",
         "",
         -1,
+        "fixed",
         false
       ]
     },

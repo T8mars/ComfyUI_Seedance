@@ -1,7 +1,7 @@
 """Write Niji 8 examples without touching the legacy Midjourney workflows."""
 import json
 from generate_midjourney_workflows import (
-    EXAMPLES_DIR, REQUIRED_WIDGETS, WorkflowBuilder, add_config, add_midjourney, load_image_node, save_image_node,
+    EXAMPLES_DIR, WorkflowBuilder, add_config, add_midjourney, load_image_node, save_image_node,
 )
 
 CASES = (
@@ -23,7 +23,6 @@ def main():
         node = add_midjourney(w, config, "midjourney-edits" if edit else "midjourney-imagine", 410, 80,
                              title="Niji 8 · " + label,
                              overrides={"version": "unset", "niji": True, "speed": "fast", "prompt": prompt, **flags})
-        node["widgets_values"].insert(REQUIRED_WIDGETS.index("seed") + 1, "fixed")
         if edit:
             source = w.add(load_image_node(w.node_id(), 25, 70, "选择待编辑参考图（支持 1–4 张）"))
             w.connect(source, "IMAGE", node, "image1", "IMAGE")
