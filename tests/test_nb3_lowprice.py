@@ -26,7 +26,7 @@ class NB3LowpriceTests(unittest.TestCase):
         self.assertEqual(inputs["required"]["resolution"][0],["1K","2K","4K","8K"])
         self.assertEqual(inputs["required"]["aspect_ratio"][0],["auto",*nodes.ZhenzhenImageNB3.RATIOS])
         self.assertEqual(inputs["required"]["aspect_ratio"][1]["default"],"auto")
-        self.assertEqual(list(inputs["optional"]),[f"image{i}" for i in range(1,15)]+["api_config","skip_error","seed"])
+        self.assertEqual(list(inputs["optional"]),[f"image{i}" for i in range(1,15)]+["api_config","skip_error","seed","background"])
         self.assertTrue(inputs["optional"]["seed"][1]["control_after_generate"])
         self.assertTrue(CLS.SEEDANCE_CACHE_ONLY_SEED)
         wrapper=NODE_CLASS_MAPPINGS["SeedanceConcurrent_"+KEY+"_Submit"]
@@ -89,7 +89,7 @@ class NB3LowpriceTests(unittest.TestCase):
             by_id={n["id"]:n for n in g["nodes"]}
             node=next(n for n in g["nodes"] if n["type"]==KEY)
             self.assertEqual(by_id[1]["widgets_values"],["https://api.seedance.nz",""])
-            self.assertEqual(node["widgets_values"][1:],["auto","1K",False,0,"fixed"])
+            self.assertEqual(node["widgets_values"][1:],["auto","1K",False,0,"fixed","opaque"])
             self.assertEqual(sum(s["link"] is not None for s in node["inputs"][:14]),count)
             self.assertEqual(sum(n["type"]=="SaveImage" for n in g["nodes"]),1)
             for edge,origin,out,target,inp,media in g["links"]:

@@ -13566,12 +13566,14 @@ class _ZhenzhenImageNB3Base(SeedanceImageNodeBase):
     CATEGORY = "Seedance"
     FUNCTION = "execute"
     OUTPUT_NODE = True
-    RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING")
-    RETURN_NAMES = ("image", "image_url", "task_id", "response")
+    RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING", "MASK", "STRING")
+    RETURN_NAMES = ("image", "image_url", "task_id", "response", "mask", "local_path")
+    SEEDANCE_EXPLICIT_CACHE_ONLY_SEED = True
+    BACKGROUNDS = ["opaque", "transparent"]
     MAX_REFERENCES = 14
     MAX_PROMPT_CHARS = 10_000
     MAX_REFERENCE_BYTES = None
-    RESOLUTIONS = ["1K", "2K", "4K"]
+    RESOLUTIONS = ["1K", "2K", "4K", "8K"]
     RATIOS = ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3",
               "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"]
 
@@ -13588,6 +13590,12 @@ class _ZhenzhenImageNB3Base(SeedanceImageNodeBase):
                 **{f"image{i}": ("IMAGE",) for i in range(1, cls.MAX_REFERENCES + 1)},
                 "api_config": ("SEEDANCE_CONFIG", {}),
                 "skip_error": ("BOOLEAN", {"default": False}),
+                # Keep the seed and its linked control before any newly added widgets.
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "step": 1}),
+                "background": (cls.BACKGROUNDS, {
+                    "default": "opaque",
+                    "tooltip": "transparent: 自动保存透明 PNG，输出 RGBA 和遮罩 | Save original PNG and return RGBA + mask",
+                }),
             },
         }
 
@@ -13598,8 +13606,11 @@ class _ZhenzhenImageNB3Base(SeedanceImageNodeBase):
         resolution = nov21_models.text(kwargs, "resolution", default="1K").upper()
         if resolution not in cls.RESOLUTIONS:
             raise SeedanceAPIError(f"{cls.MODEL} resolution must be one of: {', '.join(cls.RESOLUTIONS)}")
-        return {"model": cls.MODEL, "prompt": prompt, "aspect_ratio": aspect_ratio,
-                "resolution": resolution}, h3_comfy.slots(kwargs, "image", cls.MAX_REFERENCES)
+        background = nov21_models.choice(kwargs, "background", cls.BACKGROUNDS)
+        body = {"model": cls.MODEL, "prompt": prompt, "aspect_ratio": aspect_ratio, "resolution": resolution}
+        if background == "transparent":  # Omitted means opaque; preserve legacy requests.
+            body["background"] = background
+        return body, h3_comfy.slots(kwargs, "image", cls.MAX_REFERENCES)
 
     @classmethod
     def VALIDATE_INPUTS(cls, strict=False, **kwargs):
@@ -13612,6 +13623,12 @@ class _ZhenzhenImageNB3Base(SeedanceImageNodeBase):
     @property
     def _log_prefix(self):
         return self.MODEL
+
+    def _make_error_result(self, error_msg):
+        result = super()._make_error_result(error_msg)
+        image = result["result"][0]
+        result["result"] += (image.new_zeros(image.shape[:3]), "")
+        return result
 
     def _execute_inner(self, **kwargs):
         body, refs = self._request(kwargs, True)
@@ -13637,10 +13654,21 @@ class _ZhenzhenImageNB3Base(SeedanceImageNodeBase):
         final = poll_image_task(task, config, on_progress=lambda value: progress(20 + value * .75),
                                 logger_prefix=self._log_prefix)
         url = extract_image_url(final)
-        image = download_image(url, logger_prefix=self._log_prefix)
-        progress(100)
         response = json.dumps(final, ensure_ascii=False, indent=2)
-        return {"ui": {"text": [url, response]}, "result": (image, url, task, response)}
+        ui = {"text": [url, response]}
+        if body.get("background") == "transparent":
+            # Keep RGBA in the primary output: the concurrent collector forwards only IMAGE.
+            image, mask, path, entry = seedream55.download_original(
+                url, f"seedance/{self.MODEL}", require_png=True, logger_prefix=self._log_prefix
+            )
+            if image.shape[-1] != 4 or not mask.any():
+                raise SeedanceAPIError(f"{self.MODEL}: requested transparent PNG but received no transparent pixels")
+            ui["images"] = [entry]
+        else:
+            image = download_image(url, logger_prefix=self._log_prefix)
+            mask, path = image.new_zeros(image.shape[:3]), ""
+        progress(100)
+        return {"ui": ui, "result": (image, url, task, response, mask, path)}
 
 
 class ZhenzhenImageNB3(_ZhenzhenImageNB3Base):
@@ -13651,7 +13679,6 @@ class ZhenzhenImageNB3Lowprice(_ZhenzhenImageNB3Base):
     MODEL = "zhenzhen-image-nb-3-lowprice"
     MAX_PROMPT_CHARS = 5_000
     MAX_REFERENCE_BYTES = 10_000_000
-    RESOLUTIONS = ["1K", "2K", "4K", "8K"]
     RATIOS = ["auto", *_ZhenzhenImageNB3Base.RATIOS]
 
 

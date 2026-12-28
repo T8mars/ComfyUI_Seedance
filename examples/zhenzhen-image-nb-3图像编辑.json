@@ -244,6 +244,16 @@
           "name": "response",
           "type": "STRING",
           "links": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "local_path",
+          "type": "STRING",
+          "links": null
         }
       ],
       "properties": {
@@ -256,7 +266,8 @@
         "1K",
         false,
         0,
-        "fixed"
+        "fixed",
+        "opaque"
       ],
       "title": "Nano Banana 3 图像编辑"
     },

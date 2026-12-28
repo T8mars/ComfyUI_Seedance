@@ -6,7 +6,9 @@ ComfyUI nodes for video, image, audio, speech, music, and 3D generation through 
 
 ## Nano Banana 3
 
-The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [reference editing](examples/zhenzhen-image-nb-3图像编辑.json). Connect up to 14 references in socket order; each connection reveals the next socket. The API returns one image at 1K, 2K or 4K. The node also has a concurrent submit variant. The ComfyUI seed only controls local caching and is not sent to the API.
+**Transparent PNG**: [standard](examples/zhenzhen-image-nb-3透明背景.json) · [lowprice](examples/zhenzhen-image-nb-3-lowprice透明背景.json). Set `background` after the seed controls for generation or editing. The default `opaque` keeps legacy RGB output. With `transparent`, connect the RGBA image directly to Save Image. The original PNG is also preserved under `output/seedance/`. The regular node exposes `mask` (inverse alpha, 1 for transparent) and `local_path` (transparent mode only). The concurrent image collector retains RGBA. Split the alpha channel before any RGB-only node. [ZZAI API reference](https://www.zzai.app/docs/nano-banana-3.html).
+
+The standalone `Zhenzhen Image Nano Banana 3` node supports [text-to-image](examples/zhenzhen-image-nb-3文生图.json) and [reference editing](examples/zhenzhen-image-nb-3图像编辑.json). Connect up to 14 references in socket order; each connection reveals the next socket. The API returns one image at 1K, 2K, 4K or 8K. The node also has a concurrent submit variant. The ComfyUI seed only controls local caching and is not sent to the API.
 
 ### H3 fast character replacement and Nano Banana 3 layers
 
@@ -27,6 +29,12 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.0 Discount**: [text](examples/seedance-2.0-discount-t2v.json), [first/last frame](examples/seedance-2.0-discount-i2v.json), and [multimodal (single-image example)](examples/seedance-2.0-discount-multi.json). 480p/720p, 4–15 seconds. Multi supports nine images, three videos and three audio clips at most, with 12 references in total and up to 15 seconds of combined reference video.
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
+
+## v0.28.36 - 2026-12-28
+
+- Nano Banana 3 Standard and Lowprice now support `background=transparent`. Save RGBA PNGs directly, including from the concurrent collector. Regular nodes also return a mask and the original file path. Existing workflows default to `opaque`.
+- Added 8K to Standard, updated four generation and editing workflows, and added transparent examples for [Standard](examples/zhenzhen-image-nb-3透明背景.json) and [Lowprice](examples/zhenzhen-image-nb-3-lowprice透明背景.json).
+- Fixed misaligned seed controls and aspect ratios in examples, and restored widget values on loading older Midjourney workflows.
 
 ## v0.28.35 - 2026-12-26
 

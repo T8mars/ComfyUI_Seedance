@@ -148,7 +148,7 @@ def download_original(url, prefix="seedance/seedream55", *, require_png=False, l
         with Image.open(io.BytesIO(data)) as source:
             extension = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}.get(source.format)
             if require_png and extension != "png":
-                raise SeedanceAPIError("Layer decomposition requires original PNG images")
+                raise SeedanceAPIError(f"{logger_prefix} requires original PNG images")
             if extension is None or getattr(source, "n_frames", 1) != 1:
                 raise SeedanceAPIError(f"{logger_prefix} returned an unsupported static image format")
             if source.width * source.height > 64 * 1024 * 1024:
