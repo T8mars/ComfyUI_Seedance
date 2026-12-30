@@ -1368,7 +1368,7 @@ MIDJOURNEY_SPEEDS = ["relax", "fast", "turbo", "unset"]
 MIDJOURNEY_NIJI8 = "niji 8"
 MIDJOURNEY_LEGACY_NIJI_CHOICES = {"niji 7": "7", "niji 6": "6"}
 MIDJOURNEY_VERSIONS = [
-    "8.2", "8.1", "7", MIDJOURNEY_NIJI8, *MIDJOURNEY_LEGACY_NIJI_CHOICES,
+    "8.2", "9", "8.1", "7", MIDJOURNEY_NIJI8, *MIDJOURNEY_LEGACY_NIJI_CHOICES,
     "8", "6.1", "6", "5.2", "5.1", "5", "unset",
 ]
 MIDJOURNEY_DIMENSIONS = ["SQUARE", "PORTRAIT", "LANDSCAPE", "unset"]
@@ -1414,6 +1414,7 @@ MIDJOURNEY_STRUCTURED_FIELDS = (
     "sw",
     "cref",
     "sref",
+    "personalize",
     "dref",
     "dw",
     "repeat",
@@ -1436,6 +1437,7 @@ MIDJOURNEY_ACTION_SPECS: Dict[str, Dict[str, Any]] = {
             "speed",
             "metadata",
             *MIDJOURNEY_STRUCTURED_FIELDS,
+            "thinking",
         ),
         "result_family": "image",
     },
@@ -17646,6 +17648,15 @@ class MidjourneyMultiAction:
                 ),
             },
         )
+        # Append after skip_error: the first 48 saved widget values must not move.
+        optional["thinking"] = (
+            "BOOLEAN",
+            {"default": False, "tooltip": "V9 Imagine only. Can combine with HD. | 仅限 V9 文生图或垫图，可与高清同时开启。"},
+        )
+        optional["personalize"] = (
+            "STRING",
+            {"default": "", "tooltip": "Personalization / moodboard codes separated by spaces. | 个性化或情绪板代码，多个用空格分隔。"},
+        )
         required: Dict[str, tuple] = {
             "operation": (
                 MIDJOURNEY_OPERATION_CHOICES,
@@ -17674,7 +17685,7 @@ class MidjourneyMultiAction:
                 MIDJOURNEY_SPEEDS,
                 {
                     "default": "relax",
-                    "tooltip": "Action speed; relax is the documented default. | 速度模式，默认 relax。",
+                    "tooltip": "V9 Imagine: fast only. Other versions default to relax. | V9 仅支持 fast，其他版本默认 relax。",
                 },
             ),
             "size": (
@@ -17720,9 +17731,9 @@ class MidjourneyMultiAction:
                 {
                     "default": "8.2",
                     "tooltip": (
-                        "Model version for Imagine/Edits. Select Niji 8/7/6 directly, or use the legacy niji toggle. "
+                        "V9: Imagine only. Edit its output with v8.2. Select Niji 8/7/6 directly or use the legacy toggle. "
                         "Default: v8.2. Use unset if selecting via prompt flags. | "
-                        "支持直接选择虹图 8/7/6，无需打开旧版 niji 开关。默认 v8.2。"
+                        "V9 仅用于 Imagine，编辑结果请用 v8.2。支持直选虹图 8/7/6。默认 v8.2。"
                         "如用提示词指定版本，可选择 unset。"
                     ),
                 },
@@ -17762,7 +17773,7 @@ class MidjourneyMultiAction:
                 {"default": -1, "min": -1, "max": 1000, "step": 1},
             ),
             "cref": ("STRING", {"default": "", "tooltip": "Character reference URL. | 角色参考图 URL。"}),
-            "sref": ("STRING", {"default": "", "tooltip": "Style reference URL. | 风格参考图 URL。"}),
+            "sref": ("STRING", {"default": "", "tooltip": "Style URLs, numeric codes or random, space-separated. | 风格图 URL、数字代码或 random，多个用空格分隔。"}),
             "dref": ("STRING", {"default": "", "tooltip": "Depth reference URL. | 深度参考图 URL。"}),
             "dw": (
                 "FLOAT",
@@ -17774,7 +17785,7 @@ class MidjourneyMultiAction:
             ),
             "raw": ("BOOLEAN", {"default": False}),
             "draft": ("BOOLEAN", {"default": False}),
-            "hd": ("BOOLEAN", {"default": False}),
+            "hd": ("BOOLEAN", {"default": False, "tooltip": "V9 HD ratio: 1:4 to 4:1. | V9 高清比例为 1:4 至 4:1。"}),
             "stop": (
                 "INT",
                 {"default": 0, "min": 0, "max": 100, "step": 1},
@@ -17808,7 +17819,7 @@ class MidjourneyMultiAction:
             ),
             "custom_id": (
                 "STRING",
-                {"default": "", "tooltip": "Optional button customId. | 可选按钮 customId。"},
+                {"default": "", "tooltip": "Use an actual customId from buttons_json, not the label. | 填写上游 buttons_json 返回的 customId，不是按钮名称。"},
             ),
             "direction": (
                 MIDJOURNEY_DIRECTIONS,
@@ -17923,9 +17934,15 @@ class MidjourneyMultiAction:
                 or str(custom_size or "").strip()
             )
         )
+        resolved_size = "1:1"
         if supports_size and should_validate_size:
             try:
-                cls._resolve_size(size, custom_size)
+                resolved_size = cls._resolve_size(size, custom_size)
+            except SeedanceAPIError as error:
+                return str(error)
+        if strict and operation in {"midjourney-imagine", "midjourney-edits"}:
+            try:
+                cls._check_v9(operation, version, speed, resolved_size, kwargs)
             except SeedanceAPIError as error:
                 return str(error)
         return True
@@ -18111,6 +18128,38 @@ class MidjourneyMultiAction:
         return value
 
     @staticmethod
+    def _check_v9(
+        operation: str, version: Optional[str], speed: Optional[str], size: str, values: Dict[str, Any]
+    ) -> bool:
+        """Check structured and native flags before uploads, including concurrent submits."""
+        text = f"{values.get('prompt') or ''} {values.get('extra') or ''}"
+        versions = set(re.findall(r"(?<!\S)--(?:v|version)(?:\s+|=)(\d+(?:\.\d+)?)(?=\s|$)", text, re.I))
+        if version != "9" and "9" not in versions:
+            return False
+        if operation != "midjourney-imagine":
+            raise SeedanceAPIError("V9 requires Imagine; edit the resulting image using v8.2 | V9 仅支持 Imagine，编辑请用 v8.2")
+        if version not in (None, "", "unset", "9") or versions - {"9"}:
+            raise SeedanceAPIError("Conflicting V9 version flags | 请移除冲突的提示词版本标记，或将版本设为 unset")
+        flags = set(re.findall(r"(?<!\S)--([a-z][a-z0-9_-]*)(?=\s|=|$)", text.lower()))
+        if speed == "relax" or "relax" in flags:
+            raise SeedanceAPIError("V9 requires fast speed | V9 请使用 fast，不支持 relax")
+        # The legacy quality widget always supplies a value (default 1). Omit it,
+        # but do not silently discard explicit native flags or linked references.
+        invalid = flags & {"niji", "draft", "q", "quality", "cref", "cw", "dref", "dw", "stop"}
+        invalid.update(k for k in ("niji", "draft") if values.get(k))
+        invalid.update(k for k in ("cref", "dref") if str(values.get(k) or "").strip())
+        invalid.update(k for k in ("cw", "dw") if values.get(k) is not None and float(values[k]) >= 0)
+        if int(values.get("stop") or 0) > 0:
+            invalid.add("stop")
+        if invalid:
+            raise SeedanceAPIError("V9 unsupported options | V9 请移除或关闭：" + ", ".join(sorted(invalid)))
+        if values.get("hd") or "hd" in flags:
+            w, h = map(int, size.split(":"))
+            if max(w, h) > 4 * min(w, h):
+                raise SeedanceAPIError("V9 HD aspect ratio must be between 1:4 and 4:1 | V9 高清比例为 1:4 至 4:1")
+        return True
+
+    @staticmethod
     def _validate_structured_compatibility(payload: Dict[str, Any], operation: str):
         """Validate documented version gates for structured Imagine flags."""
         if operation not in {"midjourney-imagine", "midjourney-edits"}:
@@ -18271,7 +18320,15 @@ class MidjourneyMultiAction:
             payload["motion"] = self._text(kwargs.get("motion"))
             payload["batch_size"] = int(kwargs.get("batch_size") or 1)
 
-        enum_fields = ("quality", "version")
+        v9 = operation in {"midjourney-imagine", "midjourney-edits"} and self._check_v9(
+            operation, kwargs.get("version"), speed, size, kwargs
+        )
+        if v9:
+            payload["speed"] = "fast"
+            if kwargs.get("thinking"):
+                payload["thinking"] = True
+
+        enum_fields = ("version",) if v9 else ("quality", "version")
         for field in enum_fields:
             if field in allowed:
                 value = self._text(kwargs.get(field))
@@ -18282,6 +18339,7 @@ class MidjourneyMultiAction:
             "negative_prompt",
             "cref",
             "sref",
+            "personalize",
             "dref",
             "extra",
         ):
@@ -18289,7 +18347,11 @@ class MidjourneyMultiAction:
                 continue
             value = self._text(kwargs.get(field))
             if value:
-                if field in {"cref", "sref", "dref"}:
+                if field == "sref":
+                    for ref in value.split():
+                        if ref != "random" and not ref.isdecimal():
+                            self._media_reference(ref, field)
+                elif field in {"cref", "dref"}:
                     value = self._media_reference(value, field)
                 payload[field] = value
 
@@ -18322,7 +18384,8 @@ class MidjourneyMultiAction:
             if field in allowed and bool(kwargs.get(field, False)):
                 payload[field] = True
 
-        self._validate_structured_compatibility(payload, operation)
+        if not v9:
+            self._validate_structured_compatibility(payload, operation)
 
         if "metadata" in allowed:
             metadata = self._metadata(kwargs.get("metadata_json"))
@@ -18513,23 +18576,7 @@ class MidjourneyMultiAction:
         **kwargs,
     ):
         operation = _normalize_midjourney_operation(operation)
-        validation = self.VALIDATE_INPUTS(
-            operation=operation,
-            speed=kwargs.get("speed"),
-            version=kwargs.get("version"),
-            dimensions=kwargs.get("dimensions"),
-            quality=kwargs.get("quality"),
-            direction=kwargs.get("direction"),
-            modal_mode=kwargs.get("modal_mode"),
-            video_type=kwargs.get("video_type"),
-            animate_mode=kwargs.get("animate_mode"),
-            motion=kwargs.get("motion"),
-            batch_size=kwargs.get("batch_size"),
-            index=kwargs.get("index"),
-            size=kwargs.get("size"),
-            custom_size=kwargs.get("custom_size"),
-            strict=True,
-        )
+        validation = self.VALIDATE_INPUTS(operation=operation, strict=True, **kwargs)
         if validation is not True:
             raise SeedanceAPIError(validation)
 

@@ -30,6 +30,22 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.38 - 2026-12-30
+
+- Fixed [#4](https://github.com/T8mars/ComfyUI_Seedance/issues/4): the Windows adapter could skip the default Requests CA bundle, breaking uploads when the OS lacked an issuer. By default the plugin now uses the Requests bundle alongside Windows trust, keeps verification enabled and respects custom CA settings.
+- Midjourney Imagine now offers V9 with Fast, HD and thinking on the regular and concurrent image nodes. Includes five examples. The default remains 8.2, and existing workflows need no changes.
+- **V9 verification**: local parameter, wiring and workflow reload tests passed. Live requests, including the provider's example, were accepted but ended in failure. Image generation and downstream 4K upscaling remain unverified.
+
+### Midjourney V9
+
+Select **Imagine → Model version 9** in the regular Midjourney node or the concurrent image submit node. The speed selector switches to Fast. The default remains 8.2; existing workflows retain their settings.
+
+- [Imagine](examples/midjourney-v9-imagine.json) · [Reference](examples/midjourney-v9-reference.json) · [HD](examples/midjourney-v9-hd.json) · [Thinking](examples/midjourney-v9-thinking.json) · [HD + thinking](examples/midjourney-v9-hd-thinking.json). Each example saves all four image outputs.
+- HD accepts ratios from 1:4 to 4:1 and can run with thinking. V9 omits quality. Remove draft, Niji, character/depth references, stop and conflicting prompt flags. For `--v 9`, select `unset`. Use `fast` for a linked speed input.
+- Imagine and Edits accept style URLs, numeric codes or `random` in `sref`, and space-separated moodboard codes in `personalize`.
+- Variation, reroll and upscale use the source `task_id`, not a new version. U1–U4 select an image; for 4K use the matching `customId` only if returned in `buttons_json`. V9 does not support pan, zoom, inpaint or remix. Connect the resulting image to Edits with version 8.2 for editing.
+- Provider docs: [Versions and follow-ups](https://www.zzai.app/docs/mj-overview.txt) · [Imagine parameters](https://www.zzai.app/docs/mj-imagine.txt)
+
 ## v0.28.37 - 2026-12-28
 
 - Restored the API key button on generation nodes installed through Comfy Registry. The extension now detects the installed folder instead of requiring the name `ComfyUI_Seedance`.
@@ -1203,7 +1219,7 @@ Connect `Seedance API Config`, set `SEEDANCE_API_KEY`, or create `config/.env`.
 
 ### TLS Certificate Errors
 
-The plugin does not require `truststore`. It uses Requests certificate verification and can read the Windows ROOT/CA store for portable Python environments.
+On Windows, the default configuration uses both the Requests CA bundle and the system trust store. No additional `truststore` installation is required.
 
 First update the networking packages in ComfyUI's Python environment:
 
@@ -1211,7 +1227,7 @@ First update the networking packages in ComfyUI's Python environment:
 python -m pip install -U requests certifi
 ```
 
-You may also point `SEEDANCE_CA_BUNDLE` to a custom CA bundle. `SEEDANCE_SSL_VERIFY=0` is a temporary compatibility option and should not be used as a permanent configuration.
+For a corporate proxy, set `SEEDANCE_CA_BUNDLE` to a trusted CA bundle supplied by your administrator and restart ComfyUI. Do not disable certificate verification to work around a connection error.
 
 ### `native1080p` or `native4k` Is Rejected
 

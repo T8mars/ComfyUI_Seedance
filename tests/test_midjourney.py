@@ -190,7 +190,7 @@ class MidjourneyActionSpecTests(unittest.TestCase):
 
     def test_nineteen_example_workflows_cover_all_operations(self):
         paths = sorted(p for p in (PLUGIN_ROOT / "examples").glob("midjourney-*.json")
-                       if not p.name.startswith("midjourney-niji8-"))
+                       if not p.name.startswith(("midjourney-niji8-", "midjourney-v9-")))
         self.assertEqual(len(paths), 19)
         selected = set()
         for path in paths:
@@ -214,7 +214,7 @@ class MidjourneyActionSpecTests(unittest.TestCase):
             for name in ("speed", "size", "quality", "version", "direction")
         }
         for path in sorted((PLUGIN_ROOT / "examples").glob("midjourney-*.json")):
-            if path.name.startswith("midjourney-niji8-"):
+            if path.name.startswith(("midjourney-niji8-", "midjourney-v9-")):
                 continue
             workflow = json.loads(path.read_text(encoding="utf-8"))
             for node in workflow["nodes"]:

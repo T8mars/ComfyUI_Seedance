@@ -71,6 +71,8 @@ class SeedanceAPIError(RuntimeError):
 # ---------------------------------------------------------------------------
 
 class _SSLContextAdapter(requests.adapters.HTTPAdapter):
+    """Add OS trust to the pool; inherit Requests.cert_verify to retain its CA bundle."""
+
     def __init__(self, ssl_context: ssl.SSLContext):
         self._ssl_context = ssl_context
         super().__init__()
@@ -82,17 +84,6 @@ class _SSLContextAdapter(requests.adapters.HTTPAdapter):
     def proxy_manager_for(self, *args, **kwargs):
         kwargs["ssl_context"] = self._ssl_context
         return super().proxy_manager_for(*args, **kwargs)
-
-    def cert_verify(self, conn, url, verify, cert):
-        if verify is True:
-            conn.cert_reqs = "CERT_REQUIRED"
-            if cert:
-                if isinstance(cert, tuple):
-                    conn.cert_file, conn.key_file = cert
-                else:
-                    conn.cert_file = cert
-            return
-        return super().cert_verify(conn, url, verify, cert)
 
 
 _session_local = threading.local()
@@ -136,13 +127,14 @@ def _create_session(
         session.verify = False
         if announce:
             _warn_insecure_tls_once()
-    else:
+    elif not (trust_env and (os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("CURL_CA_BUNDLE"))):
+        # An explicit Requests CA bundle must not be broadened by the Windows store.
         ssl_context, cert_count = _windows_cert_store_context()
         if ssl_context is not None:
             session.mount("https://", _SSLContextAdapter(ssl_context))
             if announce:
                 print(
-                    "[Seedance] Using Windows certificate store "
+                    "[Seedance] Using Requests CA bundle and system certificate store "
                     f"({cert_count} certificates)"
                 )
 
@@ -150,30 +142,16 @@ def _create_session(
 
 
 def _windows_cert_store_context() -> Tuple[Optional[ssl.SSLContext], int]:
-    """Build an SSLContext with Windows ROOT/CA stores, no third-party deps."""
-    if os.name != "nt" or not hasattr(ssl, "enum_certificates"):
+    """Python loads the Windows ROOT/CA stores with server-auth trust filtering."""
+    if os.name != "nt":
         return None, 0
 
-    context = ssl.create_default_context()
-    pem_certs: List[str] = []
-
-    for store_name in ("ROOT", "CA"):
-        try:
-            certificates = ssl.enum_certificates(store_name)
-        except Exception:
-            continue
-        for cert_bytes, encoding, _trust in certificates:
-            if encoding == "x509_asn":
-                try:
-                    pem_certs.append(ssl.DER_cert_to_PEM_cert(cert_bytes))
-                except Exception:
-                    pass
-
-    if not pem_certs:
+    try:
+        context = ssl.create_default_context()
+    except (OSError, ValueError):
+        # An unreadable OS store should not prevent Requests from using certifi.
         return None, 0
-
-    context.load_verify_locations(cadata="\n".join(pem_certs))
-    return context, len(pem_certs)
+    return context, context.cert_store_stats()["x509_ca"]
 
 
 def _session() -> requests.Session:
@@ -240,12 +218,10 @@ def _network_error_text(e: Exception) -> str:
     text = f"{type(e).__name__}: {e}"
     if isinstance(e, requests.exceptions.SSLError):
         text += (
-            " | SSL certificate verification failed. Fix: update certifi/requests "
-            "in ComfyUI's Python, set SEEDANCE_CA_BUNDLE to a CA bundle file, or set "
-            "SEEDANCE_SSL_VERIFY=0 only as a deprecated temporary diagnostic. | "
-            "SSL 证书校验失败：请更新 ComfyUI Python 环境中的 certifi/requests，"
-            "或设置 SEEDANCE_CA_BUNDLE 指向证书包；SEEDANCE_SSL_VERIFY=0 "
-            "仅保留为即将移除的临时排障方式。"
+            " | TLS error. For certificate verification failures, update certifi/requests "
+            "in ComfyUI's Python or set SEEDANCE_CA_BUNDLE to a trusted CA bundle. | "
+            "TLS 连接异常。若证书校验失败，请更新 ComfyUI Python 环境中的 certifi/requests，"
+            "或设置 SEEDANCE_CA_BUNDLE 指向可信 CA 证书包。"
         )
     return text
 

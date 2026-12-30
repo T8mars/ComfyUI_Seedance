@@ -12,7 +12,7 @@ const context = vm.createContext({
 });
 vm.runInContext(fs.readFileSync(new URL("../web/js/midjourney_action_ui.js", import.meta.url), "utf8")
     .replace(/^import[\s\S]*?;\r?\n/gm, ""), context);
-const choices = ["8.2", "8.1", "7", "niji 8", "niji 7", "niji 6", "unset"];
+const choices = ["8.2", "9", "8.1", "7", "niji 8", "niji 7", "niji 6", "unset"];
 const input = {required:{ version:[choices,{default:"8.2"}] }};
 
 for (const name of ["Midjourney_Multi_Action", "SeedanceConcurrent_Midjourney_Image_Submit", "SeedanceConcurrent_Midjourney_Video_Submit"]) {
@@ -20,6 +20,7 @@ for (const name of ["Midjourney_Multi_Action", "SeedanceConcurrent_Midjourney_Im
         constructor() {
             this.inputs = [{name:"api_config",link:4}];
             this.widgets = Object.entries({operation:"midjourney-imagine",version:"8.2",niji:false,quality:"1",
+                speed:"relax",draft:false,thinking:false,hd:false,cref:"",cw:-1,dref:"",dw:-1,stop:0,personalize:"",
                 prompt:"paper boat",extra:"",size:"1:1",custom_size:"",image_url1:"",task_id:"",video_type:"vid_1.1_i2v_480"})
                 .map(([name,value]) => ({name,value,type:"combo",options:{},callback(){}}));
         }
@@ -42,6 +43,34 @@ for (const name of ["Midjourney_Multi_Action", "SeedanceConcurrent_Midjourney_Im
         assert.equal(node.shown("video_type"),true);
         continue;
     }
+    node.choose("version","9");
+    assert.deepEqual(Array.from(node.one("speed").options.values),["fast"]);
+    assert.equal(node.one("speed").value,"fast");
+    for (const key of ["hd","thinking","personalize"]) assert.ok(node.shown(key));
+    for (const key of ["niji","quality","cref","dref","draft","cw","dw","stop"]) assert.ok(!node.shown(key));
+    node.choose("version","7");
+    assert.equal(node.one("speed").value,"relax");
+    assert.ok(!node.shown("thinking") && node.shown("draft"));
+    node.choose("draft",true);
+    node.choose("version","9");
+    assert.ok(node.shown("draft"),"the user must be able to clear an incompatible saved setting");
+    node.choose("draft",false);
+    assert.ok(!node.shown("draft"));
+    node.choose("operation","midjourney-edits");
+    assert.equal(node.one("version").value,"8.2");
+    assert.ok(!node.one("version").options.values.includes("9"));
+    assert.ok(!node.shown("thinking"));
+    node.choose("operation","midjourney-imagine");
+    node.choose("version","unset");
+    node.choose("prompt","paper boat --v 9");
+    assert.ok(node.shown("thinking") && !node.shown("quality"));
+    node.choose("prompt","paper boat");
+    assert.equal(node.one("speed").value,"relax");
+    node.inputs.push({name:"speed",link:52});
+    node.choose("version","9");
+    assert.equal(node.one("speed").value,"relax");
+    assert.equal(node.inputs.pop().link,52);
+    node.choose("version","8.2");
     for (const action of ["midjourney-imagine","midjourney-edits"]) {
         node.choose("operation",action);
         assert.equal(node.shown("version"),true);

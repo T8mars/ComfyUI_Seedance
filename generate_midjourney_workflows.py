@@ -92,7 +92,9 @@ def widget_values(operation, overrides=None):
         "batch_size": 1,
     })
     values.update(overrides or {})
-    widgets = [values[name] for name in REQUIRED_WIDGETS] + [False]
+    widgets = [values[name] for name in REQUIRED_WIDGETS] + [values.get("skip_error", False)]
+    if "thinking" in values or "personalize" in values:
+        widgets.extend([values.get("thinking", False), values.get("personalize", "")])
     # ComfyUI stores the "control after generate" value right after the seed.
     widgets.insert(REQUIRED_WIDGETS.index("seed") + 1, "fixed")
     return widgets

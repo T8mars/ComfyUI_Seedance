@@ -50,6 +50,22 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.38（2026-12-30）
+
+- 修复 [#4](https://github.com/T8mars/ComfyUI_Seedance/issues/4)：Windows 便携环境缺少签发机构证书时，插件原先可能跳过 Requests 的默认 CA 证书包，导致上传失败。现在默认同时使用 Requests 证书包和 Windows 系统信任库，保留自定义 CA 配置，保持证书校验开启。
+- Midjourney 普通节点和图片并发提交节点的 Imagine 新增 V9、Fast、高清与思考模式，附 5 份示例。默认版本仍是 8.2；旧工作流无需修改。
+- **V9 验证范围**：本地参数、连线和工作流重载测试通过。发布前实测中，服务端受理后返回失败，包括直接使用文档示例的请求，尚未验证出图和后续 4K 放大。
+
+### Midjourney V9
+
+在「Midjourney 图像与视频（16 合 1）」或「并发提交｜Midjourney 图片」选择 **Imagine → 模型版本 9**。界面自动切换为 Fast。旧工作流不需要改，默认版本仍为 8.2。
+
+- [文生图](examples/midjourney-v9-imagine.json) · [参考图](examples/midjourney-v9-reference.json) · [高清](examples/midjourney-v9-hd.json) · [思考](examples/midjourney-v9-thinking.json) · [高清＋思考](examples/midjourney-v9-hd-thinking.json)。每份示例都连接了 4 个保存图片节点。
+- 高清（`hd`）比例为 1:4 至 4:1，可与思考（`thinking`）一起开启。V9 不发送质量控件；请移除草图、Niji、角色／深度参考、提前停止及冲突的提示词参数。用 `--v 9` 时将版本设为 `unset`。外接速度请用 `fast`。
+- Imagine、Edits 的 `sref` 可填图片 URL、数字代码或 `random`；`personalize` 可填情绪板代码，多个用空格分隔。
+- 变体、重抽和选图沿用上游 `task_id`，不再指定版本。选图用 U1–U4；4K 放大只使用实际返回的 `buttons_json` 里对应的 `customId`，不要把选图当成 4K。V9 不支持平移、扩图、局部重绘和重塑。编辑时请把输出图片接到 Edits，选 8.2。
+- 小屋文档：[版本与后续操作](https://www.zzai.app/docs/mj-overview.txt) · [Imagine 参数](https://www.zzai.app/docs/mj-imagine.txt)
+
 ## v0.28.37（2026-12-28）
 
 - 修复通过 Comfy Registry 安装后，生成节点不显示「获取平价版APIKEY」按钮的问题。现在按实际安装目录识别插件，不再要求目录名为 `ComfyUI_Seedance`。
@@ -1370,7 +1386,7 @@ Midjourney 图片与视频：
 - `examples/seed-audio-1.0音频生成（语音克隆）.json`
 - `examples/whisper-1语音转写.json`
 - `examples/suno-*.json`（38 份，覆盖全部 35 个 operation）
-- `examples/midjourney-*.json`（19 份，覆盖全部 16 个 operation 和 3 个常用变体）
+- `examples/midjourney-*.json`（28 份：19 份基础示例、4 份 Niji 8 示例、5 份 V9 示例）
 - `examples/vidu-q3文生视频.json`
 - `examples/vidu-q3图生视频.json`
 - `examples/vidu-q3首尾帧视频.json`
@@ -2445,7 +2461,7 @@ ComfyUI/custom_nodes/ComfyUI_Seedance
 
 ### SSL 证书错误
 
-插件不依赖 `truststore`。默认使用 `requests` 的证书校验链路；Windows 上会额外读取系统 ROOT/CA 证书库，以适配 ComfyUI 便携 Python 的证书环境。
+Windows 默认使用 Requests 的 CA 证书包和系统信任库，无需额外安装 `truststore`。
 
 如果仍遇到证书错误，先尝试在 ComfyUI 使用的 Python 环境中更新基础网络依赖：
 
@@ -2453,7 +2469,7 @@ ComfyUI/custom_nodes/ComfyUI_Seedance
 python -m pip install -U requests certifi
 ```
 
-也可以设置 `SEEDANCE_CA_BUNDLE` 指向自定义 CA 证书包。仍然无法连接时，可以临时设置 `SEEDANCE_SSL_VERIFY=0` 跳过 SSL 校验。
+如使用企业代理，可将 `SEEDANCE_CA_BUNDLE` 指向管理员提供的可信 CA 证书包，重启 ComfyUI 后重试。不要通过关闭证书校验来解决连接问题。
 
 ### `native1080p` 或 `native4k` 被拒绝
 

@@ -1,5 +1,6 @@
 import json
 import os
+import ssl
 import sys
 import tempfile
 import threading
@@ -321,6 +322,61 @@ class TLSMigrationTests(unittest.TestCase):
     def setUp(self):
         client._insecure_tls_warning_emitted = False
         client._session_local = threading.local()
+
+    def test_windows_sessions_retain_requests_ca_when_system_issuer_is_missing(self):
+        # The old adapter set CERT_REQUIRED but skipped the Requests CA bundle.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        url = "https://example.test/v1/files/upload"
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(client, "_windows_cert_store_context", return_value=(context, 0)),
+        ):
+            for session in (client._session(), client._direct_session()):
+                with session:
+                    self.assertIs(session.verify, True)
+                    adapter = session.get_adapter(url)
+                    self.assertIs(adapter.poolmanager.connection_pool_kw["ssl_context"], context)
+                    proxy = adapter.proxy_manager_for("http://proxy.test:8080")
+                    self.assertIs(proxy.connection_pool_kw["ssl_context"], context)
+                    pool = adapter.poolmanager.connection_from_url(url)
+                    adapter.cert_verify(pool, url, session.verify, None)
+                    self.assertEqual(pool.cert_reqs, "CERT_REQUIRED")
+                    self.assertEqual(pool.ca_certs, requests.adapters.DEFAULT_CA_BUNDLE_PATH)
+                    self.assertTrue(context.check_hostname)
+
+    def test_unreadable_windows_store_keeps_requests_verification(self):
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(client.os, "name", "nt"),
+            patch.object(client.ssl, "create_default_context", side_effect=ssl.SSLError("store unavailable")),
+            client._create_session() as session,
+        ):
+            self.assertIs(session.verify, True)
+            self.assertIs(type(session.get_adapter("https://example.test")), requests.adapters.HTTPAdapter)
+
+    def test_requests_custom_ca_is_not_broadened_by_system_store(self):
+        for variable in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+            with (
+                patch.dict(os.environ, {variable: "private.pem"}, clear=True),
+                patch.object(client, "_windows_cert_store_context") as windows,
+                client._create_session() as session,
+            ):
+                settings = session.merge_environment_settings("https://example.test", {}, None, None, None)
+                self.assertEqual(settings["verify"], "private.pem")
+                windows.assert_not_called()
+
+    def test_explicit_missing_ca_path_does_not_fall_back_to_other_roots(self):
+        url = "https://example.test"
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"SEEDANCE_CA_BUNDLE": os.path.join(directory, "missing.pem")}),
+            patch.object(client, "_windows_cert_store_context") as windows,
+            client._create_session(announce=False) as session,
+        ):
+            adapter = session.get_adapter(url)
+            with self.assertRaises(OSError):
+                adapter.cert_verify(adapter.poolmanager.connection_from_url(url), url, session.verify, None)
+            windows.assert_not_called()
 
     def test_insecure_tls_escape_hatch_warns_once_and_remains_compatible(self):
         sessions = [MagicMock(), MagicMock()]

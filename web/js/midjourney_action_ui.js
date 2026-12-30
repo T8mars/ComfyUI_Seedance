@@ -43,7 +43,8 @@ const SIZE_OPTIONS = [
 ];
 const CUSTOM_SIZE_WIDGET_INDEX = 4;
 const SEED_CONTROL_WIDGET_INDEX = 10;
-const CURRENT_WIDGET_VALUE_COUNT = 48;
+// Historical layout ends at skip_error. New optional controls only append to it.
+const LEGACY_WIDGET_VALUE_COUNT = 48;
 const LEGACY_DIMENSION_VALUES = new Set(["unset", "SQUARE", "PORTRAIT", "LANDSCAPE"]);
 const SEED_CONTROL_VALUES = new Set(["fixed", "increment", "decrement", "randomize"]);
 const FRIENDLY_COMBOS = {
@@ -62,13 +63,13 @@ const STRUCTURED_FIELDS = [
     "quality", "style", "version", "seed", "negative_prompt",
     "stylize", "chaos", "weird", "tile", "niji", "iw", "cw", "sw",
     "cref", "sref", "dref", "dw", "repeat", "raw", "draft", "hd",
-    "stop", "extra",
+    "stop", "extra", "personalize",
 ];
 
 const ACTION_FIELDS = {
     "midjourney-imagine": [
         "prompt", "speed", "size", "custom_size", ...STRUCTURED_FIELDS, ...IMAGE_FIELDS,
-        "metadata_json",
+        "metadata_json", "thinking",
     ],
     "midjourney-blend": [
         "speed", "size", "custom_size", ...IMAGE_FIELDS, "metadata_json",
@@ -179,10 +180,12 @@ function normalizeFriendlyWidgets(node, versionSpec) {
     if (version) {
         version.label = "模型版本 / Model version";
         // Authoritative list is shared by the ordinary and concurrent backends.
-        if (Array.isArray(versionSpec?.[0])) setComboValues(version, versionSpec[0]);
+        if (Array.isArray(versionSpec?.[0])) node.seedanceMjVersions = versionSpec[0];
     }
     const niji = widgetByName(node, "niji");
     if (niji) niji.label = "niji (legacy)";
+    const thinking = widgetByName(node, "thinking");
+    if (thinking) thinking.label = "思考模式 / Thinking (V9)";
     for (const [name, config] of Object.entries(FRIENDLY_COMBOS)) {
         const widget = widgetByName(node, name);
         if (!widget) {
@@ -203,10 +206,10 @@ function migrateLegacyWidgetValues(config) {
     const savedCount = values.length;
     const at = (index) => String(values[index] ?? "");
     if (LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX))
-        || (values.length < CURRENT_WIDGET_VALUE_COUNT && !LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX + 1)))) {
+        || (values.length < LEGACY_WIDGET_VALUE_COUNT && !LEGACY_DIMENSION_VALUES.has(at(CUSTOM_SIZE_WIDGET_INDEX + 1)))) {
         values.splice(CUSTOM_SIZE_WIDGET_INDEX, 0, "");
     }
-    if (values.length === CURRENT_WIDGET_VALUE_COUNT - 1 && !SEED_CONTROL_VALUES.has(at(SEED_CONTROL_WIDGET_INDEX))) {
+    if (values.length === LEGACY_WIDGET_VALUE_COUNT - 1 && !SEED_CONTROL_VALUES.has(at(SEED_CONTROL_WIDGET_INDEX))) {
         // Existing examples already have custom_size, but predate the serialized seed control.
         values.splice(SEED_CONTROL_WIDGET_INDEX, 0, "randomize");
     }
@@ -226,6 +229,39 @@ function restoreWidgetValues(node, values) {
         widget.value = values[index];
         index += 1;
     }
+}
+
+function linked(node, name) {
+    return node.inputs?.some(input => input.name === name && input.link != null);
+}
+
+function syncV9Controls(node, operation, versionLinked) {
+    const version = widgetByName(node, "version");
+    const speed = widgetByName(node, "speed");
+    const editing = operation === "midjourney-edits";
+    if (version && node.seedanceMjVersions) {
+        setComboValues(version, editing
+            ? node.seedanceMjVersions.filter(value => value !== "9")
+            : node.seedanceMjVersions);
+        if (editing && !versionLinked && version.value === "9") version.value = "8.2";
+    }
+    const selection = String(version?.value ?? "");
+    const flags = ["prompt", "extra"].map(k => linked(node, k) ? "" : widgetByName(node, k)?.value ?? "").join(" ");
+    const nativeV9 = (!selection || selection === "unset") && /(?:^|\s)--(?:v|version)(?:\s+|=)9(?=\s|$)/i.test(flags);
+    const v9 = operation === "midjourney-imagine" && !versionLinked && (selection === "9" || nativeV9);
+    // Force Fast only on the local selector. Never overwrite an upstream speed.
+    if (speed && !linked(node, "speed")) {
+        if (v9) {
+            node.seedanceMjPreviousSpeed ??= speed.value;
+            speed.value = "fast";
+            setComboValues(speed, ["fast"]);
+        } else if (node.seedanceMjPreviousSpeed != null) {
+            speed.value = node.seedanceMjPreviousSpeed;
+            delete node.seedanceMjPreviousSpeed;
+            setComboValues(speed, FRIENDLY_COMBOS.speed.values);
+        }
+    }
+    return v9;
 }
 
 function activeFields(node) {
@@ -249,17 +285,25 @@ function activeFields(node) {
     if (String(widgetByName(node, "size")?.value ?? "1:1") !== "custom") {
         fields.delete("custom_size");
     }
+    const versionLinked = linked(node, "version");
+    const v9 = syncV9Controls(node, operation, versionLinked);
+    if (!v9 && !versionLinked) fields.delete("thinking");
+    if (v9) {
+        // A user can clear an incompatible saved value without switching models.
+        for (const name of ["draft", "niji"]) {
+            if (!widgetByName(node, name)?.value) fields.delete(name);
+        }
+    }
     const version = String(widgetByName(node, "version")?.value ?? "").trim();
     const prompt = String(widgetByName(node, "prompt")?.value ?? "");
     const extra = String(widgetByName(node, "extra")?.value ?? "");
     const explicitVersionFlag = /(?:^|\s)--(?:niji|v|version)(?:\s+|=)\d+(?:\.\d+)?(?=\s|$)/i.test(prompt + " " + extra);
-    const niji = widgetByName(node, "niji")?.value && !node.inputs?.some((input) => input.name === "niji" && input.link != null);
+    const niji = widgetByName(node, "niji")?.value && !linked(node, "niji");
     const directNiji = /^niji [678]$/.test(version);
-    const versionLinked = node.inputs?.some((input) => input.name === "version" && input.link != null);
     if (directNiji && !versionLinked) fields.delete("niji");
     const niji8 = version === "niji 8" || (niji && (version === "8" || ((!version || version === "unset") && !explicitVersionFlag)))
         || (!directNiji && /(?:^|\s)--niji\s+8(?=\s|$)/i.test(prompt));
-    if (niji8 && !versionLinked) {
+    if ((niji8 || v9) && !versionLinked) {
         fields.delete("quality");
         // Leave any already-set incompatible controls accessible so they can be cleared without losing saved values.
         for (const [name, minimum] of [["cw", -1], ["dw", -1], ["stop", 0]]) {
@@ -303,7 +347,7 @@ function wrapRefreshWidget(node, name) {
             const niji = widgetByName(node, "niji");
             // An explicit menu selection replaces the old toggle, but saved values and input links survive.
             if (choice && choice !== "unset" && niji
-                && !node.inputs?.some((input) => input.name === "niji" && input.link != null)) {
+                && !linked(node, "niji")) {
                 niji.value = false;
             }
         }
@@ -340,6 +384,7 @@ app.registerExtension({
             wrapRefreshWidget(this, "niji");
             wrapRefreshWidget(this, "prompt");
             wrapRefreshWidget(this, "extra");
+            wrapRefreshWidget(this, "draft");
             refreshMidjourneyNode(this);
             return result;
         };
@@ -347,6 +392,7 @@ app.registerExtension({
         const originalOnConfigure = nodeType.prototype.onConfigure;
         nodeType.prototype.onConfigure = function () {
             this.seedanceMidjourneyAllowedOperations = allowedOperations;
+            delete this.seedanceMjPreviousSpeed;
             if (migrateLegacyWidgetValues(arguments[0])) {
                 restoreWidgetValues(this, arguments[0].widgets_values);
             }
