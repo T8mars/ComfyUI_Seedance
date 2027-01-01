@@ -8,10 +8,13 @@ from .ltx_flux31 import video_media
 from .nov21_models import audio_bytes, choice, image_bytes, text
 
 MODELS = {v: [f"seedance-{v}-discount-{m}" for m in ("t2v", "i2v", "multi")] for v in ("2.0", "2.5")}
+MODELS["2.6"] = ["seedance-2.6-discount-t2v", "seedance-2.6-discount-i2v"]
 LIMITS = {"2.0": {"image": 9, "video": 3, "audio": 3}, "2.5": {"image": 30, "video": 10, "audio": 10}}
-TOTAL = {"2.0": 12, "2.5": 50}
-MAX_SECONDS = {"2.0": 15, "2.5": 30}
+LIMITS["2.6"] = {"image": 2, "video": 0, "audio": 0}
+TOTAL = {"2.6": 2, "2.0": 12, "2.5": 50}
+MAX_SECONDS = {"2.6": 30, "2.0": 15, "2.5": 30}
 RESOLUTIONS = ["480p", "720p"]
+RESOLUTIONS_26 = ["720p", "1080p", "2k", "4k"]
 RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
 
 
@@ -19,7 +22,7 @@ def request(version, kwargs, strict=False):
     model = choice(kwargs, "model", MODELS[version])
     mode = model.rsplit("-", 1)[-1]
     prompt = text(kwargs, "prompt", maximum=7000, required=strict).strip()
-    resolution = choice(kwargs, "resolution", RESOLUTIONS)
+    resolution = choice(kwargs, "resolution", RESOLUTIONS_26 if version == "2.6" else RESOLUTIONS)
     ratio = kwargs.get("ratio", "16:9")
     if mode == "i2v":
         # The ratio widget is inactive in image mode; API output follows the first frame.

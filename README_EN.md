@@ -30,6 +30,23 @@ The standalone node supports [text-to-image](examples/zhenzhen-image-nb-3-lowpri
 - **Seedance 2.5 Discount**: [text](examples/seedance-2.5-discount-t2v.json), [first/last frame](examples/seedance-2.5-discount-i2v.json), and [mixed references](examples/seedance-2.5-discount-multi.json). 480p/720p, 4–30 seconds or up to 20 seconds with a reference video. Multi supports up to 30 images, 10 videos and 10 audio clips, with a combined 30-second reference video and audio limit. Both nodes offer concurrent submission, without draft mode, automatic duration or upstream seed.
 - **[Nano Banana 3 Lowprice Layers](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**: split one image into 3–6 ordered PNG layers at 1K, 2K or 4K, with optional descriptions. The workflow joins alpha and saves all layers. ComfyUI seed only controls caching; the original decomposition node is unchanged.
 
+## v0.28.39 - 2027-01-01
+
+Enter your own key in **Seedance API Config** and select local media in the loader nodes. Connect a reference to reveal the next slot. The image and video generators also have concurrent submit variants.
+
+| Workflow | Usage |
+| --- | --- |
+| Qwen Audio 4: [Speech](examples/qwen-audio-4-tts.json) · [Transcription](examples/qwen-audio-4-asr.json) | Synchronous audio or text. Speech supports WAV, MP3 and speed. Transcription takes an AUDIO input. |
+| Qwen Image 3.5: [Text to image](examples/qwen-image-3.5-t2i.json) · [Image editing](examples/qwen-image-3.5-i2i.json) | Edit with 1–10 references. Generate 1–6 images using automatic, ratio or custom sizing. Consistent editing and transparent output are mutually exclusive. |
+| [MJ 2.5D](examples/comfyui-mj-25d.json) | Text to image with megapixel and scale controls. Separate from Midjourney V9. |
+| [Drama Script](examples/drama-script.json) | Connect 1–100 subtitled episodes of equal dimensions. Inline text is saved as Markdown; see local_paths for files. |
+| [Smart Erase](examples/smart-erase.json) · [Astra FI](examples/comfyui-astra-fi.json) | Manual erasing takes time or rectangle rules. Interpolation requires a target above the source rate, up to 120 fps. |
+| H3 avatars: [Dasiwa Avatar](examples/comfyui-h3-dasiwa-avatar.json) · [Singularity V3](examples/comfyui-h3-singularity-v3.json) | 1–3 images and an audio clip long enough for the selected duration. |
+| Reference video: [EverWorld Omni 1](examples/comfyui-everworld-omni-1.json) · [Dasiwa V6](examples/comfyui-h3-dasiwa-v6.json) | 1–2 and 1–9 images, respectively. |
+| [H3 Video Edit](examples/comfyui-h3-video-edit.json) | MP4 + 1–4 images. Separate primary and optional comparison outputs. |
+| [MAGI 2.5](examples/magi-2-5.json) | Text or up to 50 images, 10 videos and 10 audio clips. Images are references, not keyframes. Use @Image1, @Video1 and @Audio1. |
+| Seedance 2.6 Discount: [Text to video](examples/seedance-2.6-discount-t2v.json) · [Image to video](examples/seedance-2.6-discount-i2v.json) | 4–30 s, 720p, 1080p, 2k or 4k. Image mode follows the first frame; optional last frame must match its ratio. Separate from LowPrice. |
+
 ## v0.28.38 - 2026-12-30
 
 - Fixed [#4](https://github.com/T8mars/ComfyUI_Seedance/issues/4): the Windows adapter could skip the default Requests CA bundle, breaking uploads when the OS lacked an issuer. By default the plugin now uses the Requests bundle alongside Windows trust, keeps verification enabled and respects custom CA settings.

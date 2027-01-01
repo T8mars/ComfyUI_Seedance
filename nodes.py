@@ -81,7 +81,7 @@ from .core.client import (
 from .core.geometry import file3d_from_path, placeholder_file3d
 from .core import kling_v4, preview_models, flux3_variants, hitem_meshy, image_models_26, image_artifacts, gif_export, flash_video, tripo, tripo_artifacts, seedream55, h3_turbo, h3_comfy, seedance25_flash, doubao_tts, llm
 from .core import image_nov19, qwen_audio31, dec02_models, dec06_models, dec09_models, happywan, tripo35, ltx_flux31, seedance_discount, dec15_models, seedance26
-from .core import dec24_models as dec24, studio_models as studio
+from .core import dec24_models as dec24, studio_models as studio, jan01_models as jan
 from .core import h3_token, magi2, nov21_models, seed_tts30, ideogram46, h3_multiref
 from .core.media import (
     audio_to_mp3_bytes,
@@ -10594,13 +10594,14 @@ class _SeedanceDiscountVideo(_LegacyReferenceVideo):
     @classmethod
     def INPUT_TYPES(cls):
         version = cls.VERSION
+        resolutions = seedance_discount.RESOLUTIONS_26 if version == "2.6" else seedance_discount.RESOLUTIONS
         return {"required": {
             "model": (seedance_discount.MODELS[version], {"default": seedance_discount.MODELS[version][0]}),
             "prompt": ("STRING", {"default": "", "multiline": True, "tooltip":
                 "Required in all modes, up to 7000 characters | 所有模式必填，最多 7000 字符"}),
             "seconds": ("INT", {"default": 5, "min": 4, "max": seedance_discount.MAX_SECONDS[version],
-                                   "tooltip": "2.5 Multi with video reference: up to 20 s | 2.5 多模态接参考视频时最多 20 秒"}),
-            "resolution": (seedance_discount.RESOLUTIONS, {"default": "480p"}),
+                                   "tooltip": "4–30 秒" if version == "2.6" else "2.5 Multi with video reference: up to 20 s | 2.5 多模态接参考视频时最多 20 秒"}),
+            "resolution": (resolutions, {"default": resolutions[0]}),
             "ratio": (seedance_discount.RATIOS, {"default": "16:9", "tooltip":
                 "I2V follows the first frame, regardless of this setting | 图生模式自动跟随首帧"}),
         }, "optional": {
@@ -19494,7 +19495,284 @@ class MAITranscribe25:
         return {"ui": {"text": list(result)}, "result": result}
 
 
+def _media_inputs(required, optional=None):
+    return {"required": required, "optional": {**(optional or {}), "api_config": ("SEEDANCE_CONFIG",),
+                                               "skip_error": ("BOOLEAN", {"default": False})}}
+
+
+def _select(values, default=None):
+    return (values, {"default": default if default is not None else values[0]})
+
+
+def _int_range(default, lo, hi):
+    return ("INT", {"default": default, "min": lo, "max": hi})
+
+
+def _multiline(default=""):
+    return ("STRING", {"default": default, "multiline": True})
+
+
+class QwenAudio4TTS:
+    FUNCTION = "execute"
+    CATEGORY = "Seedance"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("AUDIO", "STRING")
+    RETURN_NAMES = ("audio", "info")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _media_inputs({"model": _select([jan.TTS]), "text": _multiline(),
+                              "response_format": _select(["wav", "mp3"]),
+                              "speed": ("FLOAT", {"default": 1.0, "min": 0.01, "step": 0.05})})
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            nov21_models.choice(kwargs, "model", [jan.TTS])
+            config = get_config(kwargs.get("api_config"))
+            audio = jan.speech(kwargs, config)
+            info = {"sample_rate": audio["sample_rate"], "samples": audio["waveform"].shape[-1]}
+        except Exception as exc:
+            if not skip_error:
+                raise
+            audio, info = make_silent_audio(24000, 1.0), {"error": llm.safe_error(exc, config)}
+        return (audio, json.dumps(info, ensure_ascii=False))
+
+
+class QwenAudio4ASR(_SpeechTranscription):
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _media_inputs({"model": _select([jan.ASR]), "audio": ("AUDIO",)})
+
+    def execute(self, skip_error=False, **kwargs):
+        config = None
+        try:
+            nov21_models.choice(kwargs, "model", [jan.ASR])
+            data = nov21_models.audio_bytes(kwargs.get("audio"))
+            config = get_config(kwargs.get("api_config"))
+            result = transcribe_audio(data, "input.wav", "audio/wav", jan.ASR, "json", config, logger_prefix=jan.ASR)
+        except Exception as exc:
+            if not skip_error:
+                raise
+            result = ("", json.dumps({"error": llm.safe_error(exc, config)}, ensure_ascii=False))
+        return {"ui": {"text": list(result)}, "result": result}
+
+
+class _JanImage(_Dec06Image):
+    ALPHA = True
+    RETURN_TYPES = (*_Dec06Image.RETURN_TYPES, "MASK")
+    RETURN_NAMES = (*_Dec06Image.RETURN_NAMES, "mask")
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            jan.image_plan(cls.MODEL, kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def _execute_inner(self, **kwargs):
+        body, refs = jan.image_plan(self.MODEL, kwargs, True)
+        images = [(i, nov21_models.image_bytes(value, f"image{i}", 10_000_000)) for i, value in refs]
+        model = body["model"]
+        config = get_config(kwargs.get("api_config"))
+        bar = _make_progress_bar(100)
+        for i, data in images:
+            url = upload_media(data, f"image{i}.png", "image/png", config, logger_prefix=model)
+            if not nov21_models.public_url(url, https=True):
+                raise SeedanceAPIError("Expected a public HTTPS image URL")
+            body.setdefault("images", []).append(url)
+        task = submit_image_task(body, config, logger_prefix=model)
+        final = poll_image_task(task, config, logger_prefix=model,
+                                on_progress=lambda v: self._update_progress(bar, v * .9))
+        urls = extract_image_urls(final)
+        pairs = [download_image_with_mask(url, logger_prefix=model) for url in urls]
+        if not pairs:
+            raise SeedanceAPIError("No image returned")
+        images, masks = zip(*pairs)
+        self._update_progress(bar, 100)
+        response = json.dumps(final, ensure_ascii=False, indent=2)
+        return {"ui": {"text": [urls[0], response]},
+                "result": (torch.cat(images), "\n".join(urls), task, response, torch.cat(masks))}
+
+    _update_progress = SeedanceVideoNodeBase._update_progress
+
+
+class QwenImage35(_JanImage):
+    MODEL = jan.QWEN[0]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _media_inputs({
+            "model": _select(jan.QWEN), "prompt": _multiline(), "n": _int_range(1, 1, 6),
+            "size_mode": _select(jan.SIZES), "ratio": _select(jan.Q_RATIOS), "resolution": _select(["1k", "2k"]),
+            "width": _int_range(1024, 512, 2048), "height": _int_range(1024, 512, 2048),
+            "prompt_extend": ("BOOLEAN", {"default": True}), "prompt_extend_mode": _select(["agent", "direct"]),
+            "enable_thinking": ("BOOLEAN", {"default": True}), "consistent_edit": ("BOOLEAN", {"default": False}),
+            "force_rgba": ("BOOLEAN", {"default": False}),
+            "seed": ("INT", {"default": -1, "min": -1, "max": 2147483647, "tooltip": "-1 不传接口种子"}),
+        }, {f"image{i}": ("IMAGE",) for i in range(1, 11)})
+
+
+class ComfyUIMJ25D(_JanImage):
+    MODEL = jan.MJ
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return _media_inputs({"model": _select([jan.MJ]), "prompt": _multiline(), "ratio": _select(jan.RATIOS, "9:16"),
+                              "megapixels": ("FLOAT", {"default": 2.0, "min": 0.1, "max": 2.0, "step": 0.1}),
+                              "scale_by": ("FLOAT", {"default": 2.0, "min": 1.0, "max": 2.0, "step": 0.1})})
+
+
+class _StudioReferenceVideo(_StudioVideo):
+    @classmethod
+    def INPUT_TYPES(cls):
+        model = cls.MODEL
+        required = {"model": _select([model])}
+        optional = {}
+        for family, limit in zip(("image", "video", "audio"), jan.CAPS[model]):
+            for i in range(1, limit + 1):
+                group = required if i == 1 and model != jan.MAGI else optional
+                group[f"{family}{i}"] = (family.upper(),)
+        if model == jan.DRAMA:
+            required.update(voice_language=_select(jan.LANGS), output_language=_select(["zh-CN", "en-US"]),
+                            return_pkg=("BOOLEAN", {"default": False}), script_format_instructions=_multiline(),
+                            script_format_example=_multiline())
+        elif model == jan.ERASE:
+            required.update(presets=_select(jan.PRESETS), mode=_select(["auto", "manual"]),
+                            erase_hint_rules=_multiline('[{"topLeftX":0,"topLeftY":0.8,"bottomRightX":1,"bottomRightY":1}]'),
+                            output_format=_select(["mp4", "mov"]), output_encode_mode=_select(["Quality", "Size"]))
+        elif model == jan.ASTRA:
+            required["frame_rate"] = _int_range(60, 2, 120)
+        else:
+            required["prompt"] = _multiline()
+            if model == jan.MAGI:
+                required.update(seconds=_int_range(5, 4, 30), ratio=_select(jan.MAGI_RATIOS), resolution=_select(["1080p"]))
+            elif model == jan.EDIT:
+                required.update(duration_seconds=_int_range(5, 5, 15), resolution=_select(["480p", "768p"]),
+                                enhance_prompt=("BOOLEAN", {"default": True}), compare=("BOOLEAN", {"default": True}))
+            else:
+                required["duration_seconds"] = _int_range(20 if model == jan.DASIWA else 15, 5,
+                                                           25 if model == jan.SINGULAR else 20)
+                if model != jan.EVER:
+                    required.update(ratio=_select(jan.RATIOS),
+                                    resolution=_select(["0.3MP"] if model == jan.DASIWA else ["0.7MP", "0.3MP"]))
+                if model == jan.DASIWA:
+                    required["motion_strength"] = _int_range(2, 1, 5)
+        return _media_inputs(required, optional)
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, strict=False, **kwargs):
+        try:
+            jan.video_plan(cls.MODEL, kwargs, strict)
+        except SeedanceAPIError as exc:
+            return str(exc)
+        return True
+
+    def prepare(self, kwargs):
+        return jan.prepare_video(self.MODEL, kwargs)
+
+
+class DramaScript(_StudioReferenceVideo):
+    MODEL = jan.DRAMA
+    RETURN_TYPES = ("STRING",) * 5
+    RETURN_NAMES = ("script", "file_urls", "local_paths", "task_id", "response")
+
+    def _download_result(self, final, task, pbar):
+        inline = (final.get("data") or {}).get("result_text")
+        script = inline if isinstance(inline, str) and inline.strip() else ""
+        urls = jan.result_urls(final, "file_urls", allow_empty=bool(script))
+        paths = [jan.save_script(script)] if script else []
+        for url in urls:
+            try:
+                paths.append(download_file(url, filename_prefix="drama_script", logger_prefix=self.MODEL))
+            except Exception as exc:
+                if not script:
+                    raise
+                print(f"[Drama Script] Saved inline script; attachment unavailable ({type(exc).__name__})")
+        if not script:
+            script = jan.read_script(paths)
+        self._update_progress(pbar, 100)
+        result = (script, "\n".join(urls), "\n".join(paths), task, json.dumps(final, ensure_ascii=False))
+        return {"ui": {"text": [script, result[2]]}, "result": result}
+
+    def _make_error_result(self, error_msg):
+        return {"ui": {"text": [error_msg]}, "result": ("", "", "", "", json.dumps({"error": error_msg}))}
+
+
+class SmartErase(_StudioReferenceVideo):
+    MODEL = jan.ERASE
+
+    def _download_result(self, final, task, pbar):
+        url = extract_legacy_video_url(final)
+        ext = "mov" if url.split("?")[0].lower().endswith(".mov") else "mp4"
+        video, _ = download_video_with_path(url, file_extension=ext, logger_prefix=self.MODEL)
+        self._update_progress(pbar, 100)
+        return self._make_success_result(video, url, task, final)
+
+
+class ComfyUIAstraFI(_StudioReferenceVideo):
+    MODEL = jan.ASTRA
+
+
+class ComfyUIDasiwaAvatar(_StudioReferenceVideo):
+    MODEL = jan.AVATAR
+
+
+class ComfyUIEverworldOmni1(_StudioReferenceVideo):
+    MODEL = jan.EVER
+
+
+class ComfyUIDasiwaV6(_StudioReferenceVideo):
+    MODEL = jan.DASIWA
+
+
+class ComfyUISingularityV3(_StudioReferenceVideo):
+    MODEL = jan.SINGULAR
+
+
+class ComfyUIH3VideoEdit(_StudioReferenceVideo):
+    MODEL = jan.EDIT
+    RETURN_TYPES = (*SeedanceVideoNodeBase.RETURN_TYPES, "VIDEO", "STRING")
+    RETURN_NAMES = (*SeedanceVideoNodeBase.RETURN_NAMES, "comparison", "comparison_url")
+
+    def _download_result(self, final, task, pbar):
+        urls = jan.result_urls(final, "video_urls")
+        result = super()._download_result(final, task, pbar)
+        url = next((u for u in urls if u != result["result"][1]), "")
+        comparison = download_video(url, logger_prefix=self.MODEL) if url else None
+        result["result"] += (comparison, url)
+        return result
+
+    def _make_error_result(self, error_msg):
+        result = super()._make_error_result(error_msg)
+        result["result"] += (None, "")
+        return result
+
+
+class Magi25(_StudioReferenceVideo):
+    MODEL = jan.MAGI
+
+
+class Seedance26DiscountVideo(_SeedanceDiscountVideo):
+    VERSION = "2.6"
+
+
 NODE_CLASS_MAPPINGS = {
+    "Qwen_Audio_4_TTS": QwenAudio4TTS,
+    "Qwen_Audio_4_ASR": QwenAudio4ASR,
+    "Qwen_Image_3_5": QwenImage35,
+    "Drama_Script": DramaScript,
+    "Smart_Erase": SmartErase,
+    "ComfyUI_Astra_FI": ComfyUIAstraFI,
+    "ComfyUI_H3_Dasiwa_Avatar": ComfyUIDasiwaAvatar,
+    "ComfyUI_EverWorld_Omni_1": ComfyUIEverworldOmni1,
+    "ComfyUI_H3_Dasiwa_V6": ComfyUIDasiwaV6,
+    "ComfyUI_H3_Singularity_V3": ComfyUISingularityV3,
+    "ComfyUI_H3_Video_Edit": ComfyUIH3VideoEdit,
+    "ComfyUI_MJ_25D": ComfyUIMJ25D,
+    "Magi_2_5": Magi25,
+    "Seedance_2_6_Discount_Video": Seedance26DiscountVideo,
     "ComfyUI_Qwen_2511_TryOn": ComfyUIQwen2511TryOn,
     "ComfyUI_IndexTTS2": ComfyUIIndexTTS2,
     "ComfyUI_VoxCPM2": ComfyUIVoxCPM2,
@@ -19764,6 +20042,20 @@ for _node_class in NODE_CLASS_MAPPINGS.values():
         _install_generation_seed_control(_node_class)
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "Qwen_Audio_4_TTS": "Qwen Audio 4 语音合成",
+    "Qwen_Audio_4_ASR": "Qwen Audio 4 语音转写",
+    "Qwen_Image_3_5": "Qwen Image 3.5 生成 / 编辑",
+    "Drama_Script": "Drama Script 短剧还原剧本",
+    "Smart_Erase": "Smart Erase 视频智能擦除",
+    "ComfyUI_Astra_FI": "Astra FI 视频插帧",
+    "ComfyUI_H3_Dasiwa_Avatar": "H3 Dasiwa 数字人",
+    "ComfyUI_EverWorld_Omni_1": "EverWorld Omni 1 参考生视频",
+    "ComfyUI_H3_Dasiwa_V6": "H3 Dasiwa V6 参考生视频",
+    "ComfyUI_H3_Singularity_V3": "H3 Singularity V3 数字人",
+    "ComfyUI_H3_Video_Edit": "H3 视频编辑",
+    "ComfyUI_MJ_25D": "MJ 2.5D 文生图",
+    "Magi_2_5": "MAGI 2.5 文生 / 多模态参考视频",
+    "Seedance_2_6_Discount_Video": "Seedance 2.6 Discount 视频生成（2 合 1）",
     "ComfyUI_Qwen_2511_TryOn": "Qwen 2511 虚拟试衣",
     "ComfyUI_IndexTTS2": "IndexTTS2 音色情绪克隆",
     "ComfyUI_VoxCPM2": "VoxCPM2 单段语音克隆",

@@ -35,7 +35,7 @@ class GenerationSeedControlTests(unittest.TestCase):
                     explicit_cache_only
                     or (required_seed is None and list(inputs["optional"])[-1] == "seed"),
                 )
-        self.assertEqual(generation_count, 186)
+        self.assertEqual(generation_count, 200)
 
     def test_example_workflows_match_the_widget_order(self):
         controls = {"fixed", "increment", "decrement", "randomize"}

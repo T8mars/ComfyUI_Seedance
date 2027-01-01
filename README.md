@@ -50,6 +50,23 @@ Seedance 2.0 / 2.5 / FLUX 3 Video / HappyHorse / Wan 2.7 / Wan 3.0 / Kling / Hai
 - **Seedance 2.5 Discount**：[文生](examples/seedance-2.5-discount-t2v.json)、[首尾帧](examples/seedance-2.5-discount-i2v.json)、[混合参考](examples/seedance-2.5-discount-multi.json)。480p/720p、4–30 秒，接入参考视频时输出最多 20 秒。多模态最多 30 图、10 视频、10 音频，合计最多 50 项，参考视频加音频总长不超过 30 秒。两种节点都有视频并发提交版，不开放样片、自动时长或上游种子。
 - **[Nano Banana 3 低价分层](examples/zhenzhen-image-nb-3-layer-decomposition-lowprice.json)**：输入 1 张图，拆成 3–6 张从下到上排列的 PNG 图层，支持 1K、2K、4K 及逐层描述。工作流已连接透明度合并和保存节点；ComfyUI 种子仅用于缓存，原版分层节点保持不变。
 
+## v0.28.39（2027-01-01）
+
+导入示例后，在 **Seedance API Config** 填写自己的密钥；连接本地图片、录音或视频时，请在加载节点里选择实际文件。支持多个素材的节点会在接上前一个输入后显示下一个。图片和视频生成也可用并发提交节点。
+
+| 工作流 | 使用说明 |
+| --- | --- |
+| Qwen Audio 4：[语音合成](examples/qwen-audio-4-tts.json) · [语音转写](examples/qwen-audio-4-asr.json) | 同步返回音频或文字。合成支持 WAV、MP3 和语速；转写通过 AUDIO 输入上传。 |
+| Qwen Image 3.5：[文生图](examples/qwen-image-3.5-t2i.json) · [图像编辑](examples/qwen-image-3.5-i2i.json) | 编辑支持 1–10 张参考图，每次 1–6 张结果。尺寸可自动、按比例或自定义。持续编辑和透明输出不能同时开启。 |
+| [MJ 2.5D](examples/comfyui-mj-25d.json) | 独立文生图模型，可调像素量和缩放倍数，不是 Midjourney V9。 |
+| [短剧还原剧本](examples/drama-script.json) | 按集连接 1–100 段同分辨率硬字幕视频。内联正文自动保存为 Markdown，文件结果见 local_paths。 |
+| [智能擦除](examples/smart-erase.json) · [Astra FI 插帧](examples/comfyui-astra-fi.json) | 手动擦除支持时间段或矩形规则。插帧请设置比源视频更高的帧率，最高 120 fps。 |
+| H3 数字人：[Dasiwa Avatar](examples/comfyui-h3-dasiwa-avatar.json) · [Singularity V3](examples/comfyui-h3-singularity-v3.json) | 1–3 张参考图和一段足够长的录音，按所选秒数从开头截取。 |
+| 参考生视频：[EverWorld Omni 1](examples/comfyui-everworld-omni-1.json) · [Dasiwa V6](examples/comfyui-h3-dasiwa-v6.json) | 分别支持 1–2 和 1–9 张图。 |
+| [H3 视频编辑](examples/comfyui-h3-video-edit.json) | MP4 + 1–4 张参考图。主视频与可选对比视频分别输出。 |
+| [MAGI 2.5](examples/magi-2-5.json) | 文生或多参：最多 50 图、10 视频、10 音频，单图也是参考图。用 @Image1、@Video1、@Audio1 指代。 |
+| Seedance 2.6 Discount：[文生视频](examples/seedance-2.6-discount-t2v.json) · [首尾帧](examples/seedance-2.6-discount-i2v.json) | 4–30 秒，720p、1080p、2k、4k。图生跟随首帧，尾帧可选且须同比例。与 LowPrice 分开。 |
+
 ## v0.28.38（2026-12-30）
 
 - 修复 [#4](https://github.com/T8mars/ComfyUI_Seedance/issues/4)：Windows 便携环境缺少签发机构证书时，插件原先可能跳过 Requests 的默认 CA 证书包，导致上传失败。现在默认同时使用 Requests 证书包和 Windows 系统信任库，保留自定义 CA 配置，保持证书校验开启。

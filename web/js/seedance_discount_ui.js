@@ -2,7 +2,7 @@ import { app } from "../../../scripts/app.js";
 import { originalSeedanceNodeName } from "./concurrent_node_ui.js";
 import { resizeSeedanceNode, setSeedanceInputVisible, setSeedanceWidgetVisible } from "./dynamic_widget_ui.js";
 
-const KEYS = new Map([["Seedance_2_0_Discount_Video", 12], ["Seedance_2_5_Discount_Video", 50]]);
+const KEYS = new Map([["Seedance_2_0_Discount_Video", 12], ["Seedance_2_5_Discount_Video", 50], ["Seedance_2_6_Discount_Video", 2]]);
 const MATERIAL = /^(image|video|audio)(\d+)$/;
 const installed = Symbol("seedanceDiscountRefresh");
 const pending = Symbol("seedanceDiscountFrame");
